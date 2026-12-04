@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#c00000">
+<title>MULTISCAN</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f4f4f4; color: #222; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 4px solid #c00000;
+           padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .5px; }
+  .chip { font-size: 12px; color: #555; text-align: right; line-height: 1.4; }
+  .chip b { color: #c00000; }
+  main { padding: 12px; max-width: 520px; margin: auto; }
+  .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { font-size: 13px; margin: 0 0 8px; color: #c00000; text-transform: uppercase; }
+  label { font-size: 12px; color: #555; display: block; margin: 6px 0 3px; }
+  input[type=text] { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #ccc;
+                     border-radius: 8px; text-transform: uppercase; }
+  input:focus { outline: 2px solid #c00000; border-color: #c00000; }
+  .fila { display: flex; gap: 8px; }
+  .fila > div, .fila > button, .fila > label.btn { flex: 1; }
+  button, label.btn { border: 0; border-radius: 8px; padding: 14px; font-size: 15px; font-weight: bold;
+                      cursor: pointer; text-align: center; margin: 0; }
+  .btn-rojo  { background: #c00000; color: #fff; }
+  .btn-gris  { background: #e6e6e6; color: #222; }
+  .btn-verde { background: #1e8e3e; color: #fff; width: 100%; font-size: 20px; padding: 18px; }
+  button:disabled { opacity: .6; }
+  #lector { width: 100%; border-radius: 8px; overflow: hidden; background: #000; margin-top: 8px; }
+  #lector video { width: 100% !important; }
+  #partes { font-size: 13px; color: #555; margin-top: 6px; min-height: 16px; }
+  #msg { padding: 12px; border-radius: 8px; margin-bottom: 12px; display: none; font-weight: bold; }
+  .ok   { background: #e6f4ea; color: #1e8e3e; }
+  .err  { background: #fce8e6; color: #c00000; }
+  .warn { background: #fef7e0; color: #8a6d00; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none;
+           align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  #modal .caja { background: #fff; border-radius: 12px; padding: 16px; max-width: 420px; width: 100%;
+                 border-top: 6px solid #c00000; }
+  #modal h3 { margin: 0 0 8px; color: #c00000; font-size: 16px; }
+  #modal p { margin: 0 0 14px; font-size: 15px; line-height: 1.4; }
+  .oculto { display: none; }
+  #hist { max-height: 150px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  #hist li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 4px;
+             border-bottom: 1px solid #eee; font-size: 13px; }
+  #hist li:first-child { background: #e6f4ea; border-radius: 6px; }
+  #hist .cod { font-weight: bold; font-family: monospace; font-size: 14px; }
+  #hist .det { color: #666; font-size: 12px; text-align: right; white-space: nowrap; }
+  .est-OK { color: #1e8e3e; } .est-PENDIENTE { color: #8a6d00; } .est-DUPLICADO { color: #c00000; }
+  .vacio { color: #999; font-size: 13px; }
+  .link { background: none; color: #c00000; padding: 4px 0; font-size: 12px; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MULTISCAN</h1>
+  <div class="chip">
+    <span id="nomOp"></span><br>
+    Tú: <b id="contTu">0</b> · Total: <b id="contTotal">0</b>
+    <span id="contCola"></span>
+  </div>
+</header>
+
+<main>
+  <div id="msg"></div>
+
+  <!-- INGRESO -->
+  <div id="pantallaLogin" class="card oculto">
+    <h2>¿Quién escanea?</h2>
+    <label>Tu nombre</label>
+    <input type="text" id="nombre" placeholder="EJ. JUAN PÉREZ">
+    <br><br>
+    <button class="btn-rojo" style="width:100%" onclick="entrar()">EMPEZAR</button>
+  </div>
+
+  <!-- APP -->
+  <div id="pantallaApp" class="oculto">
+
+    <div class="card">
+      <h2>Ya escaneadas por ti (<span id="histN">0</span>)</h2>
+      <ul id="hist"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Ubicación (se queda fija)</h2>
+      <div class="fila">
+        <div>
+          <label>Nave</label>
+          <input type="text" id="nave" list="lstNaves" autocomplete="off">
+        </div>
+        <div>
+          <label>Parqueo</label>
+          <input type="text" id="parqueo" list="lstParqueos" autocomplete="off">
+        </div>
+      </div>
+      <datalist id="lstNaves"></datalist>
+      <datalist id="lstParqueos"></datalist>
+    </div>
+
+    <div class="card">
+      <h2>1. Código de la etiqueta</h2>
+      <div class="fila">
+        <button id="btnCamara" class="btn-rojo" onclick="alternarCamara()">📷 ESCANEAR</button>
+        <label class="btn btn-gris" for="foto">🖼️ FOTO</label>
+      </div>
+      <input type="file" id="foto" accept="image/*" capture="environment" class="oculto" onchange="leerFoto(event)">
+      <div id="lector"></div>
+      <label>Código (también se puede escribir)</label>
+      <input type="text" id="codigo" placeholder="40000392-261009R019" autocomplete="off" oninput="mostrarPartes()">
+      <div id="partes"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Peso (toneladas)</h2>
+      <input type="text" id="peso" inputmode="decimal" placeholder="EJ. 2.537" autocomplete="off">
+    </div>
+
+    <button id="btnGuardar" class="btn-verde" onclick="guardar()">✔ GUARDAR</button>
+    <br>
+    <button class="link" onclick="cambiarOperador()">Cambiar de operador</button>
+  </div>
+</main>
+
+<!-- VENTANA DE CONFIRMACIÓN -->
+<div id="modal">
+  <div class="caja">
+    <h3 id="mTitulo"></h3>
+    <p id="mTexto"></p>
+    <div class="fila">
+      <button id="mNo" class="btn-gris"></button>
+      <button id="mSi" class="btn-rojo"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   CONFIGURACIÓN: pega aquí la URL /exec de tu Apps Script
+   ========================================================= */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxdWrQsZiyUtYMmRqMG3u4nLW9hrkILH6VV10ofb5E_bcf1LbdMBlNSBRqAcHgL0UnLag/exec';
+const API_KEY = 'MULTI2026';   // Debe ser igual a la de Código.gs
+
+/* Formato válido del código: MATERIAL-LOTE (ej. 40000392-261009R019) */
+const FORMATO = /^\d{6,}-[A-Z0-9]{5,}$/;
+
+const LS_OP = 'inv_operador', LS_NAVE = 'inv_nave', LS_PARQ = 'inv_parqueo', LS_COLA = 'inv_cola';
+let scanner = null, estadoCam = 'off';           // off | on | pausa
+let ultimaLectura = '', vecesLeida = 0;
+let enviando = false, enviandoCola = false, actx = null, timerMsg = null;
+
+/* ---------- utilidades ---------- */
+function $(id) { return document.getElementById(id); }
+function lsGet(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function getCola() { try { return JSON.parse(lsGet(LS_COLA, '[]')) || []; } catch (e) { return []; } }
+function setCola(c) { lsSet(LS_COLA, JSON.stringify(c)); actualizarCola(); }
+function nuevoId() { return Date.now() + '-' + Math.random().toString(36).slice(2, 8); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function mensaje(texto, tipo) {
+  const m = $('msg');
+  m.textContent = texto;
+  m.className = tipo;
+  m.style.display = 'block';
+  clearTimeout(timerMsg);
+  if (tipo === 'ok') timerMsg = setTimeout(() => { m.style.display = 'none'; }, 3000);
+}
+
+function tono(f, ms) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = f; g.gain.value = 0.2;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); setTimeout(() => o.stop(), ms);
+  } catch (e) {}
+}
+function vibrar(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+function preguntar(titulo, texto, si, no) {
+  return new Promise(resolve => {
+    $('mTitulo').textContent = titulo;
+    $('mTexto').textContent = texto;
+    $('mSi').textContent = si;
+    $('mNo').textContent = no;
+    $('modal').style.display = 'flex';
+    $('mSi').onclick = () => { $('modal').style.display = 'none'; resolve(true); };
+    $('mNo').onclick = () => { $('modal').style.display = 'none'; resolve(false); };
+  });
+}
+
+/* ---------- comunicación con Apps Script ---------- */
+async function api(accion, datos) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const resp = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify(Object.assign({ key: API_KEY, accion: accion }, datos || {})),
+      signal: ctrl.signal
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* ---------- historial del operador (en el celular) ---------- */
+function keyHist() { return 'inv_hist_' + lsGet(LS_OP, ''); }
+function getHist() { try { return JSON.parse(lsGet(keyHist(), '[]')) || []; } catch (e) { return []; } }
+function setHist(h) { lsSet(keyHist(), JSON.stringify(h.slice(0, 1000))); pintarHist(); }
+
+function agregarHist(reg, estado) {
+  const h = getHist();
+  const i = h.findIndex(x => x.id === reg.id);
+  const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
+  const item = { id: reg.id, codigo: reg.codigo, peso: reg.peso, nave: reg.nave, parqueo: reg.parqueo, hora: hora, estado: estado };
+  if (i >= 0) { item.hora = h[i].hora; h[i] = item; } else h.unshift(item);
+  setHist(h);
+}
+
+function marcarHist(id, estado) {
+  const h = getHist();
+  const it = h.find(x => x.id === id);
+  if (it) { it.estado = estado; setHist(h); }
+}
+
+function buscarEnHist(codigo) { return getHist().find(x => x.codigo === codigo); }
+
+function pintarHist() {
+  const h = getHist();
+  $('histN').textContent = h.length;
+  if (!h.length) { $('hist').innerHTML = '<li class="vacio">Aún no has escaneado etiquetas.</li>'; return; }
+  const ico = { OK: '✔', PENDIENTE: '⏳', DUPLICADO: '⚠' };
+  $('hist').innerHTML = h.map(x => {
+    const ub = [x.nave && ('N:' + x.nave), x.parqueo && ('P:' + x.parqueo)].filter(Boolean).join(' ');
+    return '<li><span><span class="est-' + x.estado + '">' + (ico[x.estado] || '') + '</span> ' +
+           '<span class="cod">' + esc(x.codigo) + '</span></span>' +
+           '<span class="det">' + esc(x.peso) + ' t · ' + esc(ub) + '<br>' + esc(x.hora) + '</span></li>';
+  }).join('');
+}
+
+/* ---------- inicio ---------- */
+window.addEventListener('load', () => {
+  if (API_URL.indexOf('http') !== 0) {
+    mensaje('Falta configurar la URL del Apps Script en index.html (API_URL).', 'err');
+  }
+  const op = lsGet(LS_OP, '');
+  if (op) mostrarApp(op); else $('pantallaLogin').classList.remove('oculto');
+  api('init').then(d => { if (d && d.ok) cargarListas(d); }).catch(() => {});
+  setInterval(enviarCola, 20000);
+  window.addEventListener('online', enviarCola);
+  $('peso').addEventListener('keydown', e => { if (e.key === 'Enter') guardar(); });
+});
+
+function cargarListas(d) {
+  $('contTotal').textContent = d.total;
+  $('lstNaves').innerHTML = d.naves.map(v => '<option value="' + esc(v) + '">').join('');
+  $('lstParqueos').innerHTML = d.parqueos.map(v => '<option value="' + esc(v) + '">').join('');
+}
+
+function entrar() {
+  const n = $('nombre').value.trim().toUpperCase();
+  if (!n) return mensaje('Escribe tu nombre.', 'err');
+  lsSet(LS_OP, n);
+  mostrarApp(n);
+}
+
+function mostrarApp(op) {
+  $('pantallaLogin').classList.add('oculto');
+  $('pantallaApp').classList.remove('oculto');
+  $('nomOp').textContent = op;
+  $('nave').value = lsGet(LS_NAVE, '');
+  $('parqueo').value = lsGet(LS_PARQ, '');
+  pintarHist();
+  actualizarCola();
+  enviarCola();
+}
+
+async function cambiarOperador() {
+  const si = await preguntar('CAMBIAR OPERADOR', '¿Salir y entrar con otro nombre?', 'Sí, cambiar', 'Cancelar');
+  if (!si) return;
+  await detenerCamara();
+  lsSet(LS_OP, '');
+  $('pantallaApp').classList.add('oculto');
+  $('pantallaLogin').classList.remove('oculto');
+  $('nomOp').textContent = '';
+  $('contTu').textContent = '0';
+}
+
+/* ---------- escáner en vivo ---------- */
+function crearScanner() {
+  if (scanner) return scanner;
+  const cfg = { verbose: false };
+  try {
+    cfg.formatsToSupport = [
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.QR_CODE
+    ];
+    cfg.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
+  } catch (e) {}
+  scanner = new Html5Qrcode('lector', cfg);
+  return scanner;
+}
+
+async function iniciarCamara() {
+  if (estadoCam === 'on') return;
+  ultimaLectura = ''; vecesLeida = 0;
+  crearScanner();
+  if (estadoCam === 'pausa') {
+    try { scanner.resume(); estadoCam = 'on'; $('btnCamara').textContent = '⏹ DETENER'; return; }
+    catch (e) { await detenerCamara(); }
+  }
+  try {
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 15,
+        qrbox: (w, h) => ({ width: Math.max(50, Math.floor(w * 0.92)), height: Math.max(50, Math.floor(h * 0.4)) }),
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          advanced: [{ focusMode: 'continuous' }]
+        }
+      },
+      alLeer,
+      () => {}
+    );
+    estadoCam = 'on';
+    $('btnCamara').textContent = '⏹ DETENER';
+  } catch (e) {
+    estadoCam = 'off';
+    mensaje('No se pudo abrir la cámara. Revisa que le diste permiso a la cámara en el navegador.', 'warn');
+  }
+}
+
+async function detenerCamara() {
+  if (estadoCam === 'off') return;
+  estadoCam = 'off';
+  try { await scanner.stop(); } catch (e) {}
+  $('btnCamara').textContent = '📷 ESCANEAR';
+}
+
+function pausarCamara() {
+  if (estadoCam !== 'on') return;
+  try { scanner.pause(true); estadoCam = 'pausa'; }
+  catch (e) { detenerCamara(); }
+  $('btnCamara').textContent = '📷 ESCANEAR';
+}
+
+function alternarCamara() { estadoCam === 'on' ? detenerCamara() : iniciarCamara(); }
+
+/* Se acepta la lectura cuando el mismo código válido se lee 2 veces seguidas */
+function alLeer(texto) {
+  if (estadoCam !== 'on') return;
+  const t = String(texto || '').trim().toUpperCase();
+  if (!FORMATO.test(t)) return;
+  if (t === ultimaLectura) vecesLeida++; else { ultimaLectura = t; vecesLeida = 1; }
+  if (vecesLeida < 2) return;
+  aceptarCodigo(t);
+}
+
+function aceptarCodigo(t) {
+  pausarCamara();
+  $('codigo').value = t;
+  mostrarPartes();
+  const prev = buscarEnHist(t);
+  if (prev) {
+    tono(300, 400); vibrar([200, 100, 200]);
+    mensaje('⚠ YA ESCANEASTE ESTA BOBINA a las ' + prev.hora + ' (' + prev.peso + ' t). No la repitas.', 'err');
+  } else {
+    tono(1200, 120); vibrar(80);
+    $('msg').style.display = 'none';
+  }
+  $('peso').focus();
+}
+
+/* ---------- respaldo: leer desde una foto ---------- */
+async function leerFoto(ev) {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  await detenerCamara();
+  try {
+    const t = await leerImagen(f);
+    aceptarCodigo(t);
+  } catch (e) {
+    mensaje('No se pudo leer el código en la foto. Mejor usa ESCANEAR o escríbelo a mano.', 'err');
+  }
+}
+
+/* Achica la foto y prueba el lector nativo; si no, el lector de la librería */
+async function leerImagen(file) {
+  const img = await createImageBitmap(file);
+  const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * escala);
+  c.height = Math.round(img.height * escala);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector({ formats: ['code_128', 'code_39', 'qr_code'] });
+      const r = await det.detect(c);
+      const ok = r.map(x => String(x.rawValue).trim().toUpperCase()).find(v => FORMATO.test(v));
+      if (ok) return ok;
+    } catch (e) {}
+  }
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+  const archivo = new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+  const t = String(await crearScanner().scanFile(archivo, false)).trim().toUpperCase();
+  if (!FORMATO.test(t)) throw new Error('formato');
+  return t;
+}
+
+function mostrarPartes() {
+  const c = $('codigo').value.trim().toUpperCase();
+  const m = c.match(/^(\d+)-(.+)$/);
+  $('partes').textContent = m ? ('Material: ' + m[1] + '  ·  Lote: ' + m[2]) : '';
+}
+
+/* ---------- guardar ---------- */
+async function guardar() {
+  if (enviando) return;
+  const op      = lsGet(LS_OP, '');
+  const codigo  = $('codigo').value.trim().toUpperCase();
+  const pesoTxt = $('peso').value.trim().replace(',', '.');
+  const nave    = $('nave').value.trim().toUpperCase();
+  const parqueo = $('parqueo').value.trim().toUpperCase();
+  const peso    = parseFloat(pesoTxt);
+
+  if (!codigo) return mensaje('Falta escanear el código.', 'err');
+  if (!pesoTxt || isNaN(peso) || peso <= 0) return mensaje('Ingresa el peso en toneladas (ej. 2.537).', 'err');
+  if (!nave && !parqueo) return mensaje('Llena al menos Nave o Parqueo.', 'err');
+
+  if (!FORMATO.test(codigo)) {
+    const ok = await preguntar('CÓDIGO RARO', 'El código "' + codigo + '" no tiene el formato MATERIAL-LOTE. ¿Guardar igual?', 'Guardar', 'Corregir');
+    if (!ok) return;
+  }
+  if (peso > 40) {
+    const ok = await preguntar('PESO MUY ALTO', peso + ' t parece demasiado. ¿Lo escribiste en kg?', 'Está bien así', 'Corregir');
+    if (!ok) return $('peso').focus();
+  }
+
+  lsSet(LS_NAVE, nave);
+  lsSet(LS_PARQ, parqueo);
+  enviar({ id: nuevoId(), operador: op, codigo: codigo, peso: peso, nave: nave, parqueo: parqueo, forzar: false });
+}
+
+function aCola(reg, texto) {
+  reg.forzar = true; // al enviarse después, si es duplicado queda marcado
+  const c = getCola(); c.push(reg); setCola(c);
+  agregarHist(reg, 'PENDIENTE');
+  tono(700, 150);
+  mensaje(texto, 'warn');
+  limpiarYSeguir();
+}
+
+async function enviar(reg) {
+  enviando = true;
+  $('btnGuardar').disabled = true;
+  $('btnGuardar').textContent = 'GUARDANDO...';
+  let r = null;
+  try { r = await api('guardar', { reg: reg }); } catch (e) { r = null; }
+  enviando = false;
+  $('btnGuardar').disabled = false;
+  $('btnGuardar').textContent = '✔ GUARDAR';
+
+  if (!r) return aCola(reg, 'Sin señal: quedó guardado en el celular y se enviará solo.');
+  if (r.reintentar) return aCola(reg, 'El servidor está ocupado: quedó en el celular y se enviará solo.');
+  procesarRespuesta(r, reg);
+}
+
+async function procesarRespuesta(r, reg) {
+  if (r.ok) {
+    actualizarContadores(r);
+    agregarHist(reg, reg.forzar ? 'DUPLICADO' : 'OK');
+    mensaje(r.yaGuardado ? 'Ya estaba guardado.' : '✔ Guardado: ' + reg.codigo, 'ok');
+    limpiarYSeguir();
+  } else if (r.duplicado) {
+    tono(300, 400); vibrar([200, 100, 200]);
+    const i = r.info;
+    const ubic = [i.nave && ('Nave ' + i.nave), i.parqueo && ('Parqueo ' + i.parqueo)].filter(Boolean).join(' / ');
+    const si = await preguntar('⚠ BOBINA YA REGISTRADA',
+      'La registró ' + i.operador + ' el ' + i.fecha + ' en ' + ubic + ' (' + i.peso + ' t). ¿Registrarla otra vez?',
+      'Registrar igual', 'No, siguiente');
+    if (si) { reg.forzar = true; enviar(reg); }
+    else limpiarYSeguir();
+  } else {
+    tono(300, 400);
+    mensaje(r.error || 'No se pudo guardar.', 'err');
+  }
+}
+
+function limpiarYSeguir() {
+  $('codigo').value = '';
+  $('peso').value = '';
+  $('partes').textContent = '';
+  iniciarCamara();
+}
+
+function actualizarContadores(r) {
+  if (r.total !== undefined) $('contTotal').textContent = r.total;
+  if (r.delOperador !== undefined) $('contTu').textContent = r.delOperador;
+}
+
+/* ---------- pendientes sin señal ---------- */
+function actualizarCola() {
+  const n = getCola().length;
+  $('contCola').innerHTML = n ? '<br><span style="color:#8a6d00">Pendientes: ' + n + '</span>' : '';
+}
+
+async function enviarCola() {
+  const c = getCola();
+  if (!c.length || enviandoCola) return;
+  enviandoCola = true;
+  const reg = c[0];
+  let r = null;
+  try { r = await api('guardar', { reg: reg }); } catch (e) { r = null; }
+  enviandoCola = false;
+  if (!r || r.reintentar) return;           // se reintenta en 20 s
+
+  const cc = getCola();
+  if (cc.length && cc[0].id === reg.id) cc.shift();
+  setCola(cc);
+  if (r.ok) { actualizarContadores(r); marcarHist(reg.id, 'OK'); }
+  else mensaje('Un pendiente no se pudo guardar (' + reg.codigo + '): ' + (r.error || ''), 'err');
+  if (cc.length) enviarCola();
+  else if (r.ok) mensaje('✔ Pendientes enviados.', 'ok');
+}
+</script>
+</body>
+</html>
