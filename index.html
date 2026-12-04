@@ -158,8 +158,15 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbxdWrQsZiyUtYMmRqMG3u4nLW9hrkILH6VV10ofb5E_bcf1LbdMBlNSBRqAcHgL0UnLag/exec';
 const API_KEY = 'MULTI2026';   // Debe ser igual a la de Código.gs
 
-/* Formato válido del código: MATERIAL-LOTE (ej. 40000392-261009R019) */
+/* Formato del código: MATERIAL-LOTE (ej. 40000392-261009R019) */
 const FORMATO = /^\d{6,}-[A-Z0-9]{5,}$/;
+/* La etiqueta trae en el código de barras: MATERIAL-LOTE-"PESO"  (ej. 40000392-261009R019-"2.537") */
+function interpretar(raw) {
+  const t = String(raw || '').trim().toUpperCase();
+  const m = t.match(/^(\d{6,})-([A-Z0-9]{5,})(?:\s*-\s*"?\s*([0-9]+(?:[.,][0-9]+)?)\s*"?)?/);
+  if (!m) return null;
+  return { codigo: m[1] + '-' + m[2], peso: m[3] ? m[3].replace(',', '.') : '' };
+}
 
 const LS_OP = 'inv_operador', LS_NAVE = 'inv_nave', LS_PARQ = 'inv_parqueo', LS_COLA = 'inv_cola';
 let scanner = null, estadoCam = 'off';           // off | on | pausa
@@ -459,12 +466,13 @@ function procesarTexto(raw, confiable) {
   if (estadoCam !== 'on') return false;
   const t = String(raw || '').trim().toUpperCase();
   if (!t) return false;
-  if (!FORMATO.test(t)) { estadoLector('Leído "' + t + '" pero no es MATERIAL-LOTE. Apunta al código de la etiqueta.'); return false; }
+  const p = interpretar(t);
+  if (!p) { estadoLector('Leído "' + t + '" pero no es el código de la etiqueta.'); return false; }
   if (!confiable) {               // con ZXing se confirma con 2 lecturas iguales
     if (t === ultimaLectura) vecesLeida++; else { ultimaLectura = t; vecesLeida = 1; }
     if (vecesLeida < 2) return false;
   }
-  aceptarCodigo(t);
+  aceptarCodigo(p.codigo, p.peso);
   return true;
 }
 
@@ -490,9 +498,10 @@ function pausarCamara() {
 
 function alternarCamara() { estadoCam === 'on' ? detenerCamara() : iniciarCamara(); }
 
-function aceptarCodigo(t) {
+function aceptarCodigo(t, peso) {
   pausarCamara();
   $('codigo').value = t;
+  $('peso').value = peso || '';
   mostrarPartes();
   const prev = buscarEnHist(t);
   if (prev) {
@@ -502,7 +511,13 @@ function aceptarCodigo(t) {
     tono(1200, 120); vibrar(80);
     $('msg').style.display = 'none';
   }
-  $('peso').focus();
+  if (peso) {
+    // Peso leído del código: solo falta tocar GUARDAR
+    try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+    $('btnGuardar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    $('peso').focus();
+  }
 }
 
 /* ---------- respaldo: leer desde una foto ---------- */
@@ -513,8 +528,8 @@ async function leerFoto(ev) {
   await detenerCamara();
   try {
     await prepararDetector();
-    const t = await leerImagen(f);
-    aceptarCodigo(t);
+    const p = await leerImagen(f);
+    aceptarCodigo(p.codigo, p.peso);
   } catch (e) {
     mensaje('No se pudo leer el código en la foto. Mejor usa ESCANEAR o escríbelo a mano.', 'err');
   }
@@ -532,14 +547,15 @@ async function leerImagen(file) {
     if (modoLector === 'nativo') {
       try {
         const r = await detector.detect(c);
-        t = (r.map(x => String(x.rawValue).trim().toUpperCase()).find(v => FORMATO.test(v))) || '';
+        t = (r.map(x => String(x.rawValue).trim().toUpperCase()).find(v => interpretar(v))) || '';
       } catch (e) {}
     }
     if (!t) {
       if (!zxReader) { await cargarZXing(); const h = new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39]); h.set(ZXing.DecodeHintType.TRY_HARDER, true); zxReader = new ZXing.MultiFormatReader(); zxReader.setHints(h); }
       t = leerCanvasZXing(c).trim().toUpperCase();
     }
-    if (FORMATO.test(t)) return t;
+    const p = interpretar(t);
+    if (p) return p;
   }
   throw new Error('sin lectura');
 }
@@ -554,7 +570,9 @@ function mostrarPartes() {
 async function guardar() {
   if (enviando) return;
   const op      = lsGet(LS_OP, '');
-  const codigo  = $('codigo').value.trim().toUpperCase();
+  const pInt    = interpretar($('codigo').value);
+  if (pInt && pInt.peso && !$('peso').value.trim()) $('peso').value = pInt.peso;
+  const codigo  = pInt ? pInt.codigo : $('codigo').value.trim().toUpperCase();
   const pesoTxt = $('peso').value.trim().replace(',', '.');
   const nave    = $('nave').value.trim().toUpperCase();
   const parqueo = $('parqueo').value.trim().toUpperCase();
