@@ -63,7 +63,7 @@
 <body>
 
 <header>
-  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v4.9</small></h1>
+  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v5.0</small></h1>
   <div class="chip">
     <span id="nomOp"></span><br>
     Tú: <b id="contTu">0</b> · Total: <b id="contTotal">0</b>
@@ -314,11 +314,25 @@ window.addEventListener('load', () => {
   }
   const op = lsGet(LS_OP, '');
   if (op) mostrarApp(op); else $('pantallaLogin').classList.remove('oculto');
-  api('init').then(d => { if (d && d.ok) cargarListas(d); }).catch(() => {});
+  sincronizar();
   setInterval(enviarCola, 20000);
   window.addEventListener('online', enviarCola);
   $('peso').addEventListener('keydown', e => { if (e.key === 'Enter') guardar(); });
 });
+
+/* Trae de la hoja el total y el historial del operador (la hoja manda) */
+function sincronizar() {
+  const op = lsGet(LS_OP, '');
+  api('init', { operador: op }).then(d => {
+    if (!d || !d.ok) return;
+    cargarListas(d);
+    if (op && Array.isArray(d.mios)) {
+      const pendientes = getHist().filter(x => x.estado === 'PENDIENTE');
+      setHist(pendientes.concat(d.mios));
+      $('contTu').textContent = d.delOperador;
+    }
+  }).catch(() => {});
+}
 
 function cargarListas(d) {
   $('contTotal').textContent = d.total;
@@ -332,6 +346,7 @@ function entrar() {
   if (!n) return mensaje('Escribe tu nombre.', 'err');
   lsSet(LS_OP, n);
   mostrarApp(n);
+  sincronizar();
 }
 
 function mostrarApp(op) {
@@ -517,6 +532,7 @@ async function reiniciarCamara() {
 /* Al salir de la app (pantalla apagada, otra app) se libera la cámara */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && estadoCam !== 'off') detenerCamara();
+  if (!document.hidden) sincronizar();
 });
 
 function configurarControles() {
