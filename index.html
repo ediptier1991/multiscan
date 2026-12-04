@@ -3,114 +3,165 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#c00000">
+<meta name="theme-color" content="#0e0f11">
 <title>MULTISCAN</title>
 <style>
+  :root { --fondo:#16181b; --panel:#1e2125; --campo:#25292e; --borde:#363b42; --texto:#ececec; --gris:#8b9097;
+          --rojo:#e3342f; --verde:#7bc043; --verdeO:#173404; --ambar:#f0a92b; --mono:ui-monospace,'Roboto Mono',Menlo,Consolas,monospace; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f4f4f4; color: #222; }
-  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 4px solid #c00000;
+  html, body { background: var(--fondo); }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--texto); }
+  .mono { font-family: var(--mono); }
+  .etq { font-family: var(--mono); font-size: 10px; color: var(--gris); letter-spacing: 1.5px; text-transform: uppercase; }
+
+  /* Barra superior */
+  header { position: sticky; top: 0; z-index: 5; background: #0e0f11; border-bottom: 2px solid var(--rojo);
            padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
-  header h1 { font-size: 16px; margin: 0; letter-spacing: .5px; }
-  .chip { font-size: 12px; color: #555; text-align: right; line-height: 1.4; }
-  .chip b { color: #c00000; }
-  main { padding: 12px; max-width: 520px; margin: auto; }
-  .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px;
-          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .card h2 { font-size: 13px; margin: 0 0 8px; color: #c00000; text-transform: uppercase; }
-  label { font-size: 12px; color: #555; display: block; margin: 6px 0 3px; }
-  input[type=text] { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #ccc;
-                     border-radius: 8px; text-transform: uppercase; }
-  input:focus { outline: 2px solid #c00000; border-color: #c00000; }
+  header h1 { font-family: var(--mono); font-size: 16px; margin: 0; letter-spacing: 2px; color: #fff; font-weight: 600; }
+  header h1 .cursor { color: var(--rojo); animation: parpadeo 1s steps(1) infinite; }
+  header h1 small { font-size: 10px; color: var(--gris); font-weight: normal; letter-spacing: 0; margin-left: 4px; }
+  @keyframes parpadeo { 50% { opacity: 0; } }
+  .derecha { display: flex; align-items: center; gap: 10px; }
+  #estadoRed { font-family: var(--mono); font-size: 10px; color: var(--verde); }
+  #estadoRed.off { color: var(--ambar); }
+  #btnSalir { background: transparent; border: 1px solid var(--borde); color: #ddd; font-family: var(--mono);
+              font-size: 11px; padding: 6px 9px; border-radius: 6px; font-weight: 600; }
+
+  /* Contadores */
+  .contadores { display: grid; grid-template-columns: 1.3fr 1fr 1fr; border-bottom: 1px solid var(--borde); background: #131518; }
+  .contadores > div { padding: 8px 12px; border-right: 1px solid var(--borde); min-width: 0; }
+  .contadores > div:last-child { border-right: 0; }
+  .contadores .val { font-family: var(--mono); font-size: 20px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #nomOp { font-size: 13px; padding-top: 5px; }
+  #contTu { color: var(--rojo); }
+  #contCola { font-family: var(--mono); font-size: 10px; color: var(--ambar); }
+
+  main { padding: 12px 14px 24px; max-width: 520px; margin: auto; }
+  .bloque { margin-bottom: 12px; }
   .fila { display: flex; gap: 8px; }
-  .fila > div, .fila > button, .fila > label.btn { flex: 1; }
-  button, label.btn { border: 0; border-radius: 8px; padding: 14px; font-size: 15px; font-weight: bold;
-                      cursor: pointer; text-align: center; margin: 0; }
-  .btn-rojo  { background: #c00000; color: #fff; }
-  .btn-gris  { background: #e6e6e6; color: #222; }
-  .btn-verde { background: #1e8e3e; color: #fff; width: 100%; font-size: 20px; padding: 18px; }
-  button:disabled { opacity: .6; }
-  #lector { position: relative; width: 100%; border-radius: 8px; overflow: hidden; background: #000; margin-top: 8px; }
-  #lector { height: 140px; border: 3px solid #fff; outline: 1px solid #ccc; }
+  .fila > * { flex: 1; min-width: 0; }
+
+  /* Campos */
+  .campo { background: var(--campo); border: 1px solid var(--borde); border-radius: 6px; padding: 6px 10px 8px; }
+  .campo input { width: 100%; background: transparent; border: 0; outline: 0; color: #fff; font-family: var(--mono);
+                 font-size: 20px; padding: 2px 0 0; text-transform: uppercase; }
+  .campo:focus-within { border-color: var(--rojo); box-shadow: 0 0 0 1px var(--rojo); }
+  .campo input::placeholder { color: #555b62; }
+
+  /* Botones */
+  button { border: 0; border-radius: 8px; padding: 15px; font-family: var(--mono); font-size: 15px; font-weight: 700;
+           letter-spacing: 1px; cursor: pointer; margin: 0; }
+  .btn-rojo  { background: var(--rojo); color: #fff; }
+  .btn-gris  { background: #2c3036; color: #ddd; }
+  .btn-verde { background: #2f8a1f; color: #fff; width: 100%; font-size: 19px; padding: 18px; }
+  button:disabled { opacity: .55; }
+  #btnCamara { width: 100%; }
+  #btnCamara.activo { background: #2c3036; color: #ddd; }
+
+  /* Visor */
+  #lector { position: relative; width: 100%; height: 130px; border-radius: 6px; overflow: hidden; background: #050505;
+            margin-top: 8px; border: 1px solid var(--borde); }
   #lector video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #lector .esq { position: absolute; width: 18px; height: 18px; border-color: var(--verde); border-style: solid; border-width: 0; }
+  #lector .e1 { left: 8px; top: 8px; border-left-width: 2px; border-top-width: 2px; }
+  #lector .e2 { right: 8px; top: 8px; border-right-width: 2px; border-top-width: 2px; }
+  #lector .e3 { left: 8px; bottom: 8px; border-left-width: 2px; border-bottom-width: 2px; }
+  #lector .e4 { right: 8px; bottom: 8px; border-right-width: 2px; border-bottom-width: 2px; }
+  #lector .linea { position: absolute; left: 5%; right: 5%; top: 50%; height: 2px; background: #ff2a2a;
+                   box-shadow: 0 0 8px #ff2a2a; animation: laser 1.8s ease-in-out infinite; }
+  @keyframes laser { 0%,100% { top: 25%; } 50% { top: 75%; } }
   #lector .banda { display: none; }
-  #lector .linea { position: absolute; left: 3%; right: 3%; top: 50%; height: 2px; background: #ff2a2a; box-shadow: 0 0 6px #ff2a2a; }
+  #lector .tag { position: absolute; left: 10px; bottom: 6px; font-family: var(--mono); font-size: 10px; color: var(--verde); }
   #controlesCam { display: flex; gap: 8px; margin-top: 8px; }
-  #controlesCam button { flex: 1; padding: 10px; font-size: 14px; }
-  #estadoLector { font-size: 12px; color: #555; margin-top: 6px; min-height: 14px; }
-  #partes { font-size: 13px; color: #555; margin-top: 6px; min-height: 16px; }
-  #msg { padding: 12px; border-radius: 8px; margin-bottom: 12px; display: none; font-weight: bold; }
-  .ok   { background: #e6f4ea; color: #1e8e3e; }
-  .err  { background: #fce8e6; color: #c00000; }
-  .warn { background: #fef7e0; color: #8a6d00; }
-  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none;
-           align-items: center; justify-content: center; padding: 16px; z-index: 10; }
-  #modal .caja { background: #fff; border-radius: 12px; padding: 16px; max-width: 420px; width: 100%;
-                 border-top: 6px solid #c00000; }
-  #modal h3 { margin: 0 0 8px; color: #c00000; font-size: 16px; }
-  #modal p { margin: 0 0 14px; font-size: 15px; line-height: 1.4; }
-  .oculto { display: none; }
-  #hist { max-height: 150px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-  #hist li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 4px;
-             border-bottom: 1px solid #eee; font-size: 13px; }
-  #hist li:first-child { background: #e6f4ea; border-radius: 6px; }
-  #hist .cod { font-weight: bold; font-family: monospace; font-size: 14px; }
-  #hist .det { color: #666; font-size: 12px; text-align: right; white-space: nowrap; }
-  .est-OK { color: #1e8e3e; } .est-PENDIENTE { color: #8a6d00; } .est-DUPLICADO { color: #c00000; }
-  .vacio { color: #999; font-size: 13px; }
-  .link { background: none; color: #c00000; padding: 4px 0; font-size: 12px; text-decoration: underline; }
+  #controlesCam button { flex: 1; padding: 10px; font-size: 13px; }
+  #estadoLector { font-family: var(--mono); font-size: 11px; color: var(--gris); margin-top: 6px; min-height: 14px; }
+
+  /* Tarjeta de lectura */
+  #lectura { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; }
+  #lectura.ok  { background: var(--verdeO); border-color: #3b6d11; }
+  #lectura.dup { background: #3a1010; border-color: #a32d2d; }
+  #lecturaEstado { font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px; color: var(--gris); margin-bottom: 6px; }
+  #lectura.ok  #lecturaEstado { color: var(--verde); }
+  #lectura.dup #lecturaEstado { color: #f09595; }
+  #partes { font-family: var(--mono); font-size: 12px; color: #c0dd97; margin-top: 4px; min-height: 15px; }
+  #lectura .campo { background: rgba(0,0,0,.25); }
+
+  /* Mensajes */
+  #msg { padding: 12px; border-radius: 8px; margin-bottom: 12px; display: none; font-weight: bold; font-size: 14px; line-height: 1.35; }
+  .ok   { background: var(--verdeO); color: #c0dd97; border: 1px solid #3b6d11; }
+  .err  { background: #3a1010; color: #f7c1c1; border: 1px solid #a32d2d; }
+  .warn { background: #3a2a06; color: #fac775; border: 1px solid #854f0b; }
+  #ayudaCamara { background: #3a2a06; border: 1px solid #854f0b; color: #fac775; border-radius: 8px; padding: 12px;
+                 margin-top: 8px; font-size: 14px; line-height: 1.45; }
+  #ayudaCamara b { color: #fff; }
+
+  /* Ventana de confirmación */
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center;
+           justify-content: center; padding: 16px; z-index: 10; }
+  #modal .caja { background: var(--panel); border: 1px solid var(--borde); border-top: 4px solid var(--rojo);
+                 border-radius: 10px; padding: 16px; max-width: 420px; width: 100%; }
+  #modal h3 { margin: 0 0 8px; color: #fff; font-family: var(--mono); font-size: 15px; letter-spacing: 1px; }
+  #modal p { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: #ccc; }
+
+  /* Historial */
+  #hist { max-height: 170px; overflow-y: auto; margin: 6px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--borde); }
+  #hist li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 2px; border-bottom: 1px solid #2a2e33;
+             font-family: var(--mono); font-size: 12px; }
+  #hist li:first-child { background: rgba(123,192,67,.08); }
+  #hist .cod { color: #fff; font-size: 13px; }
+  #hist .det { color: var(--gris); text-align: right; white-space: nowrap; }
+  .est-OK { color: var(--verde); } .est-PENDIENTE { color: var(--ambar); } .est-DUPLICADO { color: #f09595; }
+  .vacio { color: var(--gris); font-size: 12px; }
+
+  /* Ingreso */
+  #pantallaLogin { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; margin-top: 20px; }
+  #pantallaLogin h2 { font-family: var(--mono); font-size: 15px; letter-spacing: 2px; margin: 0 0 14px; color: #fff; }
+  .oculto { display: none !important; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v5.0</small></h1>
-  <div class="chip">
-    <span id="nomOp"></span><br>
-    Tú: <b id="contTu">0</b> · Total: <b id="contTotal">0</b>
-    <span id="contCola"></span>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v6.0</small></h1>
+  <div class="derecha">
+    <span id="estadoRed">● EN LÍNEA</span>
+    <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
   </div>
 </header>
+
+<div class="contadores">
+  <div><div class="etq">Operador</div><div class="val" id="nomOp">—</div></div>
+  <div><div class="etq">Mías</div><div class="val" id="contTu">0</div></div>
+  <div><div class="etq">Total</div><div class="val" id="contTotal">0</div><div id="contCola"></div></div>
+</div>
 
 <main>
   <div id="msg"></div>
 
   <!-- INGRESO -->
-  <div id="pantallaLogin" class="card oculto">
-    <h2>¿Quién escanea?</h2>
-    <label>Tu nombre</label>
-    <input type="text" id="nombre" placeholder="EJ. JUAN PÉREZ">
-    <br><br>
-    <button class="btn-rojo" style="width:100%" onclick="entrar()">EMPEZAR</button>
+  <div id="pantallaLogin" class="oculto">
+    <h2>¿QUIÉN ESCANEA?</h2>
+    <div class="campo"><div class="etq">Tu nombre</div><input type="text" id="nombre" placeholder="JUAN PÉREZ" autocomplete="off"></div>
+    <br>
+    <button class="btn-rojo" style="width:100%" onclick="entrar()">▶ EMPEZAR</button>
   </div>
 
   <!-- APP -->
   <div id="pantallaApp" class="oculto">
 
-    <div class="card">
-      <h2>Ya escaneadas por ti (<span id="histN">0</span>)</h2>
-      <ul id="hist"></ul>
-    </div>
-
-    <div class="card">
-      <h2>Ubicación (se queda fija)</h2>
+    <div class="bloque">
+      <div class="etq" style="margin-bottom:4px">Ubicación ▸ fija</div>
       <div class="fila">
-        <div>
-          <label>Nave</label>
-          <input type="text" id="nave" list="lstNaves" autocomplete="off">
-        </div>
-        <div>
-          <label>Parqueo</label>
-          <input type="text" id="parqueo" list="lstParqueos" autocomplete="off">
-        </div>
+        <div class="campo"><div class="etq">Nave</div><input type="text" id="nave" list="lstNaves" autocomplete="off"></div>
+        <div class="campo"><div class="etq">Parqueo</div><input type="text" id="parqueo" list="lstParqueos" autocomplete="off"></div>
       </div>
       <datalist id="lstNaves"></datalist>
       <datalist id="lstParqueos"></datalist>
     </div>
 
-    <div class="card">
-      <h2>1. Código de la etiqueta</h2>
-      <button id="btnCamara" class="btn-rojo" style="width:100%" onclick="alternarCamara()">📷 ESCANEAR</button>
-      <div id="ayudaCamara" class="oculto" style="background:#fef7e0;border:1px solid #f0d27a;border-radius:8px;padding:12px;margin-top:8px;font-size:14px;line-height:1.45;color:#5c4700">
+    <div class="bloque">
+      <button id="btnCamara" class="btn-rojo" onclick="alternarCamara()">▶ ESCANEAR</button>
+      <div id="ayudaCamara" class="oculto">
         <b id="ayudaTitulo">La cámara está bloqueada</b>
         <div id="ayudaPasos" style="margin:6px 0 10px"></div>
         <div class="fila">
@@ -120,27 +171,33 @@
       </div>
       <div id="lector" class="oculto">
         <video id="video" playsinline muted autoplay></video>
+        <div class="esq e1"></div><div class="esq e2"></div><div class="esq e3"></div><div class="esq e4"></div>
         <div class="banda"></div>
         <div class="linea"></div>
+        <div class="tag">● LECTOR ACTIVO</div>
       </div>
       <div id="controlesCam">
         <button id="btnZoom" class="btn-gris oculto" onclick="cambiarZoom()">🔍 1x</button>
         <button id="btnLuz" class="btn-gris oculto" onclick="alternarLuz()">🔦 LUZ</button>
       </div>
       <div id="estadoLector"></div>
-      <label>Código (también se puede escribir)</label>
-      <input type="text" id="codigo" placeholder="40000392-261009R019" autocomplete="off" oninput="mostrarPartes()">
-      <div id="partes"></div>
     </div>
 
-    <div class="card">
-      <h2>2. Peso (toneladas)</h2>
-      <input type="text" id="peso" inputmode="decimal" placeholder="EJ. 2.537" autocomplete="off">
+    <div class="bloque" id="lectura">
+      <div id="lecturaEstado">ESPERANDO LECTURA…</div>
+      <div class="campo"><div class="etq">Código (material-lote)</div>
+        <input type="text" id="codigo" placeholder="40000392-261009R019" autocomplete="off" oninput="mostrarPartes()"></div>
+      <div id="partes"></div>
+      <div class="campo" style="margin-top:8px"><div class="etq">Peso (t)</div>
+        <input type="text" id="peso" inputmode="decimal" placeholder="2.537" autocomplete="off"></div>
     </div>
 
     <button id="btnGuardar" class="btn-verde" onclick="guardar()">✔ GUARDAR</button>
-    <br>
-    <button class="link" onclick="cambiarOperador()">Cambiar de operador</button>
+
+    <div class="bloque" style="margin-top:16px">
+      <div class="etq">Historial ▸ <span id="histN">0</span></div>
+      <ul id="hist"></ul>
+    </div>
   </div>
 </main>
 
@@ -256,6 +313,12 @@ function preguntar(titulo, texto, si, no) {
 }
 
 /* ---------- comunicación con Apps Script ---------- */
+function estadoRed(ok) {
+  const e = $('estadoRed');
+  e.textContent = ok ? '● EN LÍNEA' : '● SIN SEÑAL';
+  e.classList.toggle('off', !ok);
+}
+window.addEventListener('offline', () => estadoRed(false));
 async function api(accion, datos) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 25000);
@@ -266,7 +329,12 @@ async function api(accion, datos) {
       signal: ctrl.signal
     });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return await resp.json();
+    const j = await resp.json();
+    estadoRed(true);
+    return j;
+  } catch (e) {
+    estadoRed(false);
+    throw e;
   } finally {
     clearTimeout(t);
   }
@@ -352,6 +420,7 @@ function entrar() {
 function mostrarApp(op) {
   $('pantallaLogin').classList.add('oculto');
   $('pantallaApp').classList.remove('oculto');
+  $('btnSalir').classList.remove('oculto');
   $('nomOp').textContent = op;
   $('nave').value = lsGet(LS_NAVE, '');
   $('parqueo').value = lsGet(LS_PARQ, '');
@@ -362,13 +431,15 @@ function mostrarApp(op) {
 }
 
 async function cambiarOperador() {
-  const si = await preguntar('CAMBIAR OPERADOR', '¿Salir y entrar con otro nombre?', 'Sí, cambiar', 'Cancelar');
+  const si = await preguntar('⏻ SALIR', '¿Cerrar sesión de ' + lsGet(LS_OP, '') + '?', 'Sí, salir', 'Cancelar');
   if (!si) return;
   await detenerCamara();
   lsSet(LS_OP, '');
   $('pantallaApp').classList.add('oculto');
   $('pantallaLogin').classList.remove('oculto');
-  $('nomOp').textContent = '';
+  $('btnSalir').classList.add('oculto');
+  $('nombre').value = '';
+  $('nomOp').textContent = '—';
   $('contTu').textContent = '0';
 }
 
@@ -444,7 +515,7 @@ async function iniciarCamara() {
   if (estadoCam === 'pausa' && stream) {
     estadoCam = 'on';
     try { await v.play(); } catch (e) {}
-    $('btnCamara').textContent = '⏹ DETENER';
+    $('btnCamara').textContent = '■ DETENER'; $('btnCamara').classList.add('activo');
     bucle();
     return;
   }
@@ -476,7 +547,7 @@ async function iniciarCamara() {
 
   $('lector').classList.remove('oculto');
   estadoCam = 'on';
-  $('btnCamara').textContent = '⏹ DETENER';
+  $('btnCamara').textContent = '■ DETENER'; $('btnCamara').classList.add('activo');
   estadoLector((modoLector === 'zxing' ? 'Lector básico' : 'Lector rápido') + ' activo. Pon el código sobre la línea roja, a 20–30 cm.');
   bucle();
 }
@@ -619,7 +690,7 @@ async function detenerCamara() {
   $('video').srcObject = null;
   $('lector').classList.add('oculto');
   estadoCam = 'off';
-  $('btnCamara').textContent = '📷 ESCANEAR';
+  $('btnCamara').textContent = '▶ ESCANEAR'; $('btnCamara').classList.remove('activo');
   estadoLector('');
 }
 
@@ -628,11 +699,16 @@ function pausarCamara() {
   clearTimeout(timerLoop);
   estadoCam = 'pausa';
   try { $('video').pause(); } catch (e) {}
-  $('btnCamara').textContent = '📷 ESCANEAR';
+  $('btnCamara').textContent = '▶ ESCANEAR'; $('btnCamara').classList.remove('activo');
   estadoLector('');
 }
 
 function alternarCamara() { activarAudio(); estadoCam === 'on' ? detenerCamara() : iniciarCamara(); }
+
+function pintarLectura(tipo, texto) {
+  $('lectura').className = 'bloque' + (tipo ? ' ' + tipo : '');
+  $('lecturaEstado').textContent = texto || 'ESPERANDO LECTURA…';
+}
 
 function aceptarCodigo(t, peso) {
   pausarCamara();
@@ -640,6 +716,7 @@ function aceptarCodigo(t, peso) {
   $('peso').value = peso || '';
   mostrarPartes();
   const prev = buscarEnHist(t);
+  pintarLectura(prev ? 'dup' : 'ok', prev ? '⚠ YA ESCANEADA ' + prev.hora : '✔ LECTURA OK');
   if (prev) {
     tono(300, 400); vibrar([200, 100, 200]);
     mensaje('⚠ YA ESCANEASTE ESTA BOBINA a las ' + prev.hora + ' (' + prev.peso + ' t). No la repitas.', 'err');
@@ -779,6 +856,7 @@ async function procesarRespuesta(r, reg) {
 }
 
 function limpiarYSeguir() {
+  pintarLectura('', '');
   $('codigo').value = '';
   $('peso').value = '';
   $('partes').textContent = '';
@@ -793,7 +871,7 @@ function actualizarContadores(r) {
 /* ---------- pendientes sin señal ---------- */
 function actualizarCola() {
   const n = getCola().length;
-  $('contCola').innerHTML = n ? '<br><span style="color:#8a6d00">Pendientes: ' + n + '</span>' : '';
+  $('contCola').textContent = n ? '⏳ ' + n + ' pend.' : '';
 }
 
 async function enviarCola() {
