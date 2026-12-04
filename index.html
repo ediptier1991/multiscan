@@ -63,7 +63,7 @@
 <body>
 
 <header>
-  <h1>MULTISCAN</h1>
+  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v4.5</small></h1>
   <div class="chip">
     <span id="nomOp"></span><br>
     Tú: <b id="contTu">0</b> · Total: <b id="contTotal">0</b>
@@ -192,21 +192,49 @@ function mensaje(texto, tipo) {
   if (tipo === 'ok') timerMsg = setTimeout(() => { m.style.display = 'none'; }, 3000);
 }
 
+/* Sonido: archivos WAV generados en el momento (más confiable en Android que el sintetizador) */
+function crearWav(freq, ms, vol) {
+  const sr = 22050, n = Math.round(sr * ms / 1000), data = new Uint8Array(44 + n);
+  const v = new DataView(data.buffer);
+  const txt = (o, t) => { for (let i = 0; i < t.length; i++) data[o + i] = t.charCodeAt(i); };
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  txt(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) {
+    const onda = Math.sin(2 * Math.PI * freq * i / sr) >= 0 ? 1 : -1;      // onda cuadrada
+    const env = Math.min(1, i / 60, (n - i) / 60);                          // sin chasquidos
+    data[44 + i] = 128 + Math.round(127 * vol * onda * env);
+  }
+  let bin = ''; data.forEach(b => bin += String.fromCharCode(b));
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
+const SONIDOS = {};
+function sonido(nombre) {
+  if (!SONIDOS[nombre]) {
+    const def = { ok: [2200, 160], error: [330, 450], aviso: [700, 180] }[nombre];
+    SONIDOS[nombre] = new Audio(crearWav(def[0], def[1], 0.9));
+  }
+  return SONIDOS[nombre];
+}
+let audioListo = false;
 function activarAudio() {
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-  } catch (e) {}
+  if (audioListo) return;
+  ['ok', 'error', 'aviso'].forEach(k => {
+    const a = sonido(k);
+    a.muted = true;
+    const p = a.play();
+    if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+    else { a.pause(); a.muted = false; }
+  });
+  audioListo = true;
 }
 function tono(f, ms) {
+  const nombre = f >= 1500 ? 'ok' : (f <= 400 ? 'error' : 'aviso');
   try {
-    activarAudio();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = 'square';
-    o.frequency.value = f;
-    g.gain.value = 0.6;
-    o.connect(g); g.connect(actx.destination);
-    o.start(); o.stop(actx.currentTime + ms / 1000);
+    const a = sonido(nombre);
+    a.muted = false; a.volume = 1; a.currentTime = 0;
+    const p = a.play(); if (p && p.catch) p.catch(() => {});
   } catch (e) {}
 }
 function vibrar(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
@@ -295,6 +323,7 @@ function cargarListas(d) {
 }
 
 function entrar() {
+  activarAudio();
   const n = $('nombre').value.trim().toUpperCase();
   if (!n) return mensaje('Escribe tu nombre.', 'err');
   lsSet(LS_OP, n);
