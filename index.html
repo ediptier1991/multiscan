@@ -63,7 +63,7 @@
 <body>
 
 <header>
-  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v4.5</small></h1>
+  <h1>MULTISCAN <small style="font-size:10px;color:#999;font-weight:normal">v4.9</small></h1>
   <div class="chip">
     <span id="nomOp"></span><br>
     Tú: <b id="contTu">0</b> · Total: <b id="contTotal">0</b>
@@ -109,11 +109,15 @@
 
     <div class="card">
       <h2>1. Código de la etiqueta</h2>
-      <div class="fila">
-        <button id="btnCamara" class="btn-rojo" onclick="alternarCamara()">📷 ESCANEAR</button>
-        <label class="btn btn-gris" for="foto">🖼️ FOTO</label>
+      <button id="btnCamara" class="btn-rojo" style="width:100%" onclick="alternarCamara()">📷 ESCANEAR</button>
+      <div id="ayudaCamara" class="oculto" style="background:#fef7e0;border:1px solid #f0d27a;border-radius:8px;padding:12px;margin-top:8px;font-size:14px;line-height:1.45;color:#5c4700">
+        <b id="ayudaTitulo">La cámara está bloqueada</b>
+        <div id="ayudaPasos" style="margin:6px 0 10px"></div>
+        <div class="fila">
+          <button class="btn-rojo" onclick="reintentarPermiso()">🔄 REINTENTAR</button>
+          <button class="btn-gris" onclick="location.reload()">↻ RECARGAR</button>
+        </div>
       </div>
-      <input type="file" id="foto" accept="image/*" capture="environment" class="oculto" onchange="leerFoto(event)">
       <div id="lector" class="oculto">
         <video id="video" playsinline muted autoplay></video>
         <div class="banda"></div>
@@ -372,6 +376,13 @@ async function prepararDetector() {
       }
     } catch (e) {}
   }
+  // iPhone / navegadores sin lector nativo: motor ZXing C++ (WebAssembly), muy superior al de respaldo
+  try {
+    const m = await import('https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/es/ponyfill.js/+esm');
+    detector = new m.BarcodeDetector({ formats: ['code_128', 'code_39', 'qr_code'] });
+    modoLector = 'wasm';
+    return;
+  } catch (e) {}
   await cargarZXing();
   const hints = new Map();
   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39]);
@@ -412,6 +423,9 @@ async function iniciarCamara() {
   const v = $('video');
   ultimaLectura = ''; vecesLeida = 0;
 
+  if (estadoCam === 'pausa' && (!stream || !track || track.readyState !== 'live')) {
+    await detenerCamara();          // la cámara se cerró en segundo plano: abrir de nuevo
+  }
   if (estadoCam === 'pausa' && stream) {
     estadoCam = 'on';
     try { await v.play(); } catch (e) {}
@@ -432,21 +446,78 @@ async function iniciarCamara() {
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
     });
   } catch (e) {
-    return mensaje('No se pudo abrir la cámara. Revisa que le diste permiso a la cámara en el navegador.', 'warn');
+    return mostrarAyudaCamara(e && e.name);
   }
+  $('ayudaCamara').classList.add('oculto');
 
+  $('lector').classList.remove('oculto');
   v.srcObject = stream;
   try { await v.play(); } catch (e) {}
   track = stream.getVideoTracks()[0];
+  track.addEventListener('ended', () => { if (estadoCam !== 'off') reiniciarCamara(); });
+  vigilarVideo();
   try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
   configurarControles();
 
   $('lector').classList.remove('oculto');
   estadoCam = 'on';
   $('btnCamara').textContent = '⏹ DETENER';
-  estadoLector(modoLector === 'nativo' ? 'Lector rápido activo. Pon el código sobre la línea roja.' : 'Lector activo. Pon el código sobre la línea roja.');
+  estadoLector((modoLector === 'zxing' ? 'Lector básico' : 'Lector rápido') + ' activo. Pon el código sobre la línea roja, a 20–30 cm.');
   bucle();
 }
+
+/* Ayuda cuando la cámara no abre */
+function esIOS() { return /iPhone|iPad|iPod/i.test(navigator.userAgent); }
+function mostrarAyudaCamara(error) {
+  let titulo, pasos;
+  if (error === 'NotAllowedError' || error === 'SecurityError') {
+    titulo = '🔒 La cámara está bloqueada para MULTISCAN';
+    pasos = esIOS()
+      ? '1. Toca <b>aA</b> en la barra de dirección (abajo o arriba).<br>2. <b>Configuración del sitio web</b> → <b>Cámara</b> → <b>Permitir</b>.<br>3. Toca <b>RECARGAR</b>.'
+      : '1. Toca el ícono <b>⚙️ / 🔒</b> a la izquierda de la dirección (arriba).<br>2. <b>Permisos</b> → <b>Cámara</b> → <b>Permitir</b>.<br>3. Toca <b>RECARGAR</b>.<br><small>Si no aparece: Chrome ⋮ → Configuración → Configuración de sitios → Cámara → busca ediptier1991.github.io → Permitir.</small>';
+  } else if (error === 'NotReadableError' || error === 'AbortError') {
+    titulo = '📷 Otra app está usando la cámara';
+    pasos = 'Cierra la cámara, WhatsApp u otras apps que la estén usando y toca <b>REINTENTAR</b>.';
+  } else if (error === 'NotFoundError' || error === 'OverconstrainedError') {
+    titulo = '📷 No se encontró la cámara trasera';
+    pasos = 'Toca <b>REINTENTAR</b>. Si sigue igual, reinicia el celular.';
+  } else {
+    titulo = '📷 No se pudo abrir la cámara';
+    pasos = 'Toca <b>REINTENTAR</b>. Si sigue igual, toca <b>RECARGAR</b>.';
+  }
+  $('ayudaTitulo').textContent = titulo;
+  $('ayudaPasos').innerHTML = pasos;
+  $('ayudaCamara').classList.remove('oculto');
+  $('msg').style.display = 'none';
+  tono(300, 400);
+}
+function reintentarPermiso() {
+  $('ayudaCamara').classList.add('oculto');
+  activarAudio();
+  iniciarCamara();
+}
+
+/* Si en 2.5 s el video no muestra imagen (pantalla negra), reinicia la cámara una vez */
+let reintentosCam = 0;
+function vigilarVideo() {
+  const v = $('video');
+  const t0 = v.currentTime;
+  setTimeout(() => {
+    if (estadoCam !== 'on') return;
+    const sinImagen = !v.videoWidth || v.currentTime === t0 || v.paused;
+    if (sinImagen && reintentosCam < 2) { reintentosCam++; reiniciarCamara(); }
+    else if (!sinImagen) reintentosCam = 0;
+    else estadoLector('La cámara no muestra imagen. Toca DETENER y luego ESCANEAR.');
+  }, 2500);
+}
+async function reiniciarCamara() {
+  await detenerCamara();
+  setTimeout(iniciarCamara, 300);
+}
+/* Al salir de la app (pantalla apagada, otra app) se libera la cámara */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && estadoCam !== 'off') detenerCamara();
+});
 
 function configurarControles() {
   let caps = {};
@@ -487,6 +558,16 @@ async function bucle() {
       if (modoLector === 'nativo') {
         const r = await detector.detect(v);
         for (const b of r) { if (procesarTexto(b.rawValue, true)) return; }
+      } else if (modoLector === 'wasm') {
+        // Solo la franja visible del recuadro, a resolución completa (más rápido en iPhone)
+        const W = v.videoWidth, H = v.videoHeight;
+        const caja = $('lector'), cw = caja.clientWidth || 1, ch = caja.clientHeight || 1;
+        const esc = Math.max(cw / W, ch / H);                 // object-fit: cover
+        const vw = Math.min(W, cw / esc), vh = Math.min(H, (ch / esc) * 1.3);
+        canvasTrabajo.width = Math.round(vw); canvasTrabajo.height = Math.round(vh);
+        canvasTrabajo.getContext('2d').drawImage(v, (W - vw) / 2, (H - vh) / 2, vw, vh, 0, 0, vw, vh);
+        const r = await detector.detect(canvasTrabajo);
+        for (const b of r) { if (procesarTexto(b.rawValue, true)) return; }
       } else {
         // Franja central horizontal a resolución completa
         const W = v.videoWidth, H = v.videoHeight, h = Math.round(H * 0.4);
@@ -497,7 +578,7 @@ async function bucle() {
       }
     } catch (e) {}
   }
-  timerLoop = setTimeout(bucle, modoLector === 'nativo' ? 100 : 180);
+  timerLoop = setTimeout(bucle, modoLector === 'zxing' ? 180 : 100);
 }
 
 /* Devuelve true si aceptó el código */
@@ -583,7 +664,7 @@ async function leerImagen(file) {
     c.height = Math.round(img.height * escala);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     let t = '';
-    if (modoLector === 'nativo') {
+    if (modoLector === 'nativo' || modoLector === 'wasm') {
       try {
         const r = await detector.detect(c);
         t = (r.map(x => String(x.rawValue).trim().toUpperCase()).find(v => interpretar(v))) || '';
