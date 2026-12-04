@@ -122,7 +122,7 @@
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v6.0</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v6.1</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -514,8 +514,11 @@ async function iniciarCamara() {
   }
   if (estadoCam === 'pausa' && stream) {
     estadoCam = 'on';
-    try { await v.play(); } catch (e) {}
+    visorModo('on');
+    try { if (v.paused) await v.play(); } catch (e) {}
     $('btnCamara').textContent = '■ DETENER'; $('btnCamara').classList.add('activo');
+    estadoLector('Lector activo. Pon el código sobre la línea roja, a 20–30 cm.');
+    vigilarVideo();               // si la imagen no avanza, reinicia la cámara sola
     bucle();
     return;
   }
@@ -547,6 +550,7 @@ async function iniciarCamara() {
 
   $('lector').classList.remove('oculto');
   estadoCam = 'on';
+  visorModo('on');
   $('btnCamara').textContent = '■ DETENER'; $('btnCamara').classList.add('activo');
   estadoLector((modoLector === 'zxing' ? 'Lector básico' : 'Lector rápido') + ' activo. Pon el código sobre la línea roja, a 20–30 cm.');
   bucle();
@@ -694,13 +698,21 @@ async function detenerCamara() {
   estadoLector('');
 }
 
+function visorModo(m) {
+  const lector = $('lector');
+  lector.querySelector('.linea').style.display = m === 'pausa' ? 'none' : '';
+  const tag = lector.querySelector('.tag');
+  tag.textContent = m === 'pausa' ? '■ LEÍDO — TOCA GUARDAR' : '● LECTOR ACTIVO';
+  tag.style.color = m === 'pausa' ? '#f0a92b' : '';
+}
+
 function pausarCamara() {
   if (estadoCam !== 'on') return;
   clearTimeout(timerLoop);
-  estadoCam = 'pausa';
-  try { $('video').pause(); } catch (e) {}
-  $('btnCamara').textContent = '▶ ESCANEAR'; $('btnCamara').classList.remove('activo');
-  estadoLector('');
+  estadoCam = 'pausa';                       // la imagen sigue en vivo, solo deja de leer
+  visorModo('pausa');
+  $('btnCamara').textContent = '▶ LEER OTRA'; $('btnCamara').classList.remove('activo');
+  estadoLector('Código leído. Revisa y toca GUARDAR para pasar a la siguiente.');
 }
 
 function alternarCamara() { activarAudio(); estadoCam === 'on' ? detenerCamara() : iniciarCamara(); }
