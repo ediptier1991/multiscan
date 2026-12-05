@@ -160,15 +160,84 @@
   #invGrande .d { font-size: 15px; font-weight: 700; color: #c0dd97; margin-top: 2px; }
   #invGrande button { background: transparent; border: 1px solid #3b6d11; color: #c0dd97; padding: 10px 12px; font-size: 12px; flex: none; }
   .oculto { display: none !important; }
+
+  /* ================= v9 · HUD INDUSTRIAL ================= */
+  :root { --fondo:#0a0f12; --panel:#0f161b; --campo:#141e24; --borde:#2b3a44; --gris:#6f8894; --cian:#5fd3f3; --ambar:#f0a92b; }
+  html, body { background: #0a0f12; }
+  body { background-image: linear-gradient(#ffffff07 1px, transparent 1px), linear-gradient(90deg, #ffffff07 1px, transparent 1px); background-size: 16px 16px; }
+  header { background: #070b0d; border-bottom: 1px solid var(--borde); padding: 9px 12px; }
+  header h1 { letter-spacing: 3px; font-size: 15px; }
+  header h1 .rojo { color: var(--rojo); }
+  header h1 small { font-size: 9px; color: var(--gris); margin-left: 6px; letter-spacing: 1px; }
+  .derecha { gap: 8px; }
+  #estadoRed, #ledCam { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; }
+  #ledCam { color: var(--gris); }
+  #ledCam.on { color: var(--verde); animation: parpadeo 1.2s steps(1) infinite; }
+  #btnSalir, #btnAdmin { background: transparent; border: 1px solid var(--borde); color: #cfd8dc; padding: 5px 9px;
+                         font-size: 13px; margin: 0; border-radius: 3px; letter-spacing: 0; }
+  .contadores { gap: 6px; padding: 10px 12px; background: transparent; border-bottom: 0; }
+  .contadores > div { background: var(--panel); border: 1px solid var(--borde) !important; padding: 6px 9px; }
+  .contadores .val { font-size: 21px; letter-spacing: 2px; }
+  #contTotal { color: var(--cian); }
+  #nomOp { font-size: 12px; padding-top: 6px; letter-spacing: 1px; }
+  .etq { color: var(--gris); letter-spacing: 2px; }
+  #barraInv { background: transparent; border-bottom: 0; padding: 0 12px 8px; }
+  body.enApp #barraInv { display: none; }
+  main { padding-top: 4px; }
+
+  .mod { position: relative; border: 1px solid var(--borde); background: var(--panel); padding: 10px 11px; margin-bottom: 10px; border-radius: 0; }
+  .mod::before, .mod::after { content: ""; position: absolute; width: 10px; height: 10px; border-color: var(--ambar); border-style: solid; pointer-events: none; }
+  .mod::before { left: -1px; top: -1px; border-width: 2px 0 0 2px; }
+  .mod::after { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
+  .modtag { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--gris); margin-bottom: 7px;
+            display: flex; justify-content: space-between; gap: 8px; }
+  .modtag b { color: var(--ambar); font-weight: 700; }
+  .mod.verde, #lectura.ok { background: #0d1a0a; border-color: #3b6d11; }
+  #lectura.dup { background: #2a0d0d; border-color: #a32d2d; }
+  #lectura.ok #lecturaEstado { color: var(--verde); }
+  #lectura.dup #lecturaEstado { color: #f09595; }
+  #invGrande { background: transparent; border: 0; padding: 0; margin: 0; }
+  #invGrande .c { font-size: 18px; }
+  #invGrande button { border-radius: 3px; }
+
+  .campo { background: var(--campo); border-radius: 2px; }
+  .campo input { font-size: 19px; }
+  button { border-radius: 3px; letter-spacing: 2px; }
+  #btnGuardar { border-radius: 0; letter-spacing: 3px; margin-top: 2px;
+                clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+
+  #lector { border-radius: 0; border: 1px solid var(--borde); background: #020405; }
+  #lector .esq { border-color: var(--cian); }
+  #lector .cruz-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #5fd3f326; }
+  #lector .cruz-h { position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #5fd3f326; }
+  #lector .info { position: absolute; left: 32px; top: 8px; font-family: var(--mono); font-size: 9px; color: var(--cian); letter-spacing: 1px; }
+  #lector .tag { left: auto; right: 32px; font-size: 9px; letter-spacing: 1px; }
+  #controlesCam button { border: 1px solid var(--borde); background: var(--campo); }
+  #estadoLector { color: var(--gris); }
+
+  #hist { border-top: 0; margin-top: 0; max-height: 190px; }
+  #hist li { font-size: 11px; padding: 5px 0; border-bottom: 1px dashed #22313a; }
+  #hist li:first-child { background: transparent; }
+  #hist .cod { font-size: 12px; }
+  #hist .det { color: var(--gris); }
+
+  #pantallaLogin, .tarjInv { border-radius: 0; background: var(--panel); }
+  #pantallaLogin { position: relative; }
+  .tarjInv { border-left: 4px solid var(--verde); }
+  #msg { border-radius: 0; }
+  #admin .caja, #modal .caja { border-radius: 0; border-top-color: var(--ambar); background: #0f161b; }
+  #sinInv, #ayudaCamara { border-radius: 0; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v8.1</small></h1>
+  <h1>MULTI<span class="rojo">SCAN</span><small>SYS v9.0</small></h1>
   <div class="derecha">
-    <span id="estadoRed">● EN LÍNEA</span>
-    <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
+    <span id="estadoRed">● NET</span>
+    <span id="ledCam">● CAM</span>
+    <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
+    <button id="btnSalir" class="oculto" onclick="cambiarOperador()" aria-label="Salir">⏻</button>
   </div>
 </header>
 
@@ -180,7 +249,7 @@
 
 <div id="barraInv">
   <span style="min-width:0"><span class="etq">Inv ▸ </span><span id="invCodigo">—</span><div id="invDesc"></div></span>
-  <span style="white-space:nowrap"><span id="invEstado">● ABIERTO</span><button id="btnCambiar" class="oculto" onclick="cambiarInventario()">CAMBIAR</button><button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button></span>
+  <span style="white-space:nowrap"><span id="invEstado">● ABIERTO</span><button id="btnCambiar" class="oculto" onclick="cambiarInventario()">CAMBIAR</button></span>
 </div>
 
 <main>
@@ -209,17 +278,19 @@
   <!-- APP -->
   <div id="pantallaApp" class="oculto">
 
+    <div class="mod verde">
+    <div class="modtag"><span><b>[01]</b> INVENTARIO ACTIVO</span><span style="color:var(--verde)">■ ONLINE</span></div>
     <div id="invGrande">
       <div style="min-width:0">
-        <div class="etq" style="color:#97c459">Escaneando en ▸</div>
         <div class="c" id="invGrandeCod">—</div>
         <div class="d" id="invGrandeDesc"></div>
       </div>
-      <button id="btnCambiar2" onclick="cambiarInventario()">CAMBIAR</button>
+      <button id="btnCambiar2" onclick="cambiarInventario()">⇄ CAMBIAR</button>
+    </div>
     </div>
 
-    <div class="bloque">
-      <div class="etq" style="margin-bottom:4px">Ubicación ▸ fija</div>
+    <div class="mod">
+      <div class="modtag"><span><b>[02]</b> UBICACIÓN</span><span>FIJA</span></div>
       <div class="fila">
         <div class="campo"><div class="etq">Nave</div><input type="text" id="nave" list="lstNaves" autocomplete="off"></div>
         <div class="campo"><div class="etq">Parqueo</div><input type="text" id="parqueo" list="lstParqueos" autocomplete="off"></div>
@@ -228,7 +299,8 @@
       <datalist id="lstParqueos"></datalist>
     </div>
 
-    <div class="bloque">
+    <div class="mod">
+      <div class="modtag"><span><b>[03]</b> ESCÁNER</span><span id="camInfo" style="color:var(--cian)">CODE128 · AUTO</span></div>
       <button id="btnCamara" class="btn-rojo" onclick="alternarCamara()">▶ ESCANEAR</button>
       <div id="ayudaCamara" class="oculto">
         <b id="ayudaTitulo">La cámara está bloqueada</b>
@@ -240,9 +312,11 @@
       </div>
       <div id="lector" class="oculto">
         <video id="video" playsinline muted autoplay></video>
+        <div class="cruz-v"></div><div class="cruz-h"></div>
         <div class="esq e1"></div><div class="esq e2"></div><div class="esq e3"></div><div class="esq e4"></div>
         <div class="banda"></div>
         <div class="linea"></div>
+        <div class="info">CODE128 · AUTO</div>
         <div class="tag">● LECTOR ACTIVO</div>
       </div>
       <div id="controlesCam">
@@ -252,8 +326,8 @@
       <div id="estadoLector"></div>
     </div>
 
-    <div class="bloque" id="lectura">
-      <div id="lecturaEstado">ESPERANDO LECTURA…</div>
+    <div class="mod" id="lectura">
+      <div class="modtag"><span><b>[04]</b> LECTURA</span><span id="lecturaEstado">ESPERANDO…</span></div>
       <div class="campo"><div class="etq">Código (material-lote)</div>
         <input type="text" id="codigo" placeholder="40000392-261009R019" autocomplete="off" oninput="mostrarPartes()"></div>
       <div id="partes"></div>
@@ -263,8 +337,8 @@
 
     <button id="btnGuardar" class="btn-verde" onclick="guardar()">✔ GUARDAR</button>
 
-    <div class="bloque" style="margin-top:16px">
-      <div class="etq">Historial ▸ <span id="histN">0</span></div>
+    <div class="mod" style="margin-top:14px">
+      <div class="modtag"><span><b>[05]</b> LOG · ÚLTIMAS LECTURAS</span><span id="histN">0</span></div>
       <ul id="hist"></ul>
     </div>
   </div>
@@ -413,7 +487,7 @@ function preguntar(titulo, texto, si, no) {
 /* ---------- comunicación con Apps Script ---------- */
 function estadoRed(ok) {
   const e = $('estadoRed');
-  e.textContent = ok ? '● EN LÍNEA' : '● SIN SEÑAL';
+  e.textContent = ok ? '● NET' : '● SIN RED';
   e.classList.toggle('off', !ok);
 }
 window.addEventListener('offline', () => estadoRed(false));
@@ -463,13 +537,13 @@ function buscarEnHist(codigo) { return getHist().find(x => x.codigo === codigo);
 function pintarHist() {
   const h = getHist();
   $('histN').textContent = h.length;
-  if (!h.length) { $('hist').innerHTML = '<li class="vacio">Aún no has escaneado etiquetas.</li>'; return; }
+  if (!h.length) { $('hist').innerHTML = '<li class="vacio">— sin lecturas —</li>'; return; }
   const ico = { OK: '✔', PENDIENTE: '⏳', DUPLICADO: '⚠' };
   $('hist').innerHTML = h.map(x => {
     const ub = [x.nave && ('N:' + x.nave), x.parqueo && ('P:' + x.parqueo)].filter(Boolean).join(' ');
-    return '<li><span><span class="est-' + x.estado + '">' + (ico[x.estado] || '') + '</span> ' +
+    return '<li><span class="est-' + x.estado + '">' + esc(String(x.hora || '').replace(/\s?[ap]\.?\s?m\.?/i, '')) + ' ' + (ico[x.estado] || '') + ' ' +
            '<span class="cod">' + esc(x.codigo) + '</span></span>' +
-           '<span class="det">' + esc(x.peso) + ' t · ' + esc(ub) + '<br>' + esc(x.hora) + '</span></li>';
+           '<span class="det">' + esc(x.peso) + ' · ' + esc(ub) + '</span></li>';
   }).join('');
 }
 
@@ -578,6 +652,7 @@ function aplicarInventario(inv, desc, abiertos) {
   const logueado = !!lsGet(LS_OP, '');
   if (!logueado) { invActual = ''; lsSet(LS_INV, ''); barraSinSesion(); return; }
   const bloqueado = !inv;
+  document.body.classList.toggle('enApp', !bloqueado);
   $('sinInv').classList.toggle('oculto', !(logueado && bloqueado && !abiertos.length));
   $('pantallaElegir').classList.toggle('oculto', !(logueado && bloqueado && abiertos.length));
   if (logueado) $('pantallaApp').classList.toggle('oculto', bloqueado);
@@ -592,6 +667,7 @@ function aplicarInventario(inv, desc, abiertos) {
   pintarHist();
 }
 function barraSinSesion() {
+  document.body.classList.remove('enApp');
   $('invCodigo').textContent = 'SE ELIGE AL ENTRAR';
   $('invDesc').textContent = '';
   $('invEstado').textContent = '';
@@ -852,12 +928,14 @@ function aplicarZoom() {
   const z = zoomNiveles[zoomIdx];
   try { track.applyConstraints({ advanced: [{ zoom: z }] }); } catch (e) {}
   $('btnZoom').textContent = '🔍 ' + z + 'x';
+  $('camInfo').textContent = 'ZOOM ' + z + '× · ' + (linternaOn ? 'LUZ ON' : 'LUZ OFF');
 }
 function cambiarZoom() { if (!zoomNiveles.length) return; zoomIdx = (zoomIdx + 1) % zoomNiveles.length; aplicarZoom(); }
 function alternarLuz() {
   linternaOn = !linternaOn;
   try { track.applyConstraints({ advanced: [{ torch: linternaOn }] }); } catch (e) {}
   $('btnLuz').textContent = linternaOn ? '🔦 APAGAR' : '🔦 LUZ';
+  $('camInfo').textContent = $('camInfo').textContent.replace(/LUZ (ON|OFF)/, linternaOn ? 'LUZ ON' : 'LUZ OFF');
 }
 
 async function bucle() {
@@ -914,11 +992,14 @@ async function detenerCamara() {
   $('video').srcObject = null;
   $('lector').classList.add('oculto');
   estadoCam = 'off';
+  ledCam(false);
   $('btnCamara').textContent = '▶ ESCANEAR'; $('btnCamara').classList.remove('activo');
   estadoLector('');
 }
 
+function ledCam(on) { const l = $('ledCam'); if (l) l.classList.toggle('on', !!on); }
 function visorModo(m) {
+  ledCam(m === 'on');
   const lector = $('lector');
   lector.querySelector('.linea').style.display = m === 'pausa' ? 'none' : '';
   const tag = lector.querySelector('.tag');
@@ -938,8 +1019,8 @@ function pausarCamara() {
 function alternarCamara() { activarAudio(); estadoCam === 'on' ? detenerCamara() : iniciarCamara(); }
 
 function pintarLectura(tipo, texto) {
-  $('lectura').className = 'bloque' + (tipo ? ' ' + tipo : '');
-  $('lecturaEstado').textContent = texto || 'ESPERANDO LECTURA…';
+  $('lectura').className = 'mod' + (tipo ? ' ' + tipo : '');
+  $('lecturaEstado').textContent = texto || 'ESPERANDO…';
 }
 
 function aceptarCodigo(t, peso) {
