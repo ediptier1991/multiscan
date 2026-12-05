@@ -154,13 +154,18 @@
                                       padding: 8px 0; border-bottom: 1px solid #2a2e33; }
   #admAbiertos li b { color: #fff; } #admAbiertos li small, #admCerrados li small { color: var(--gris); display: block; }
   #admin #admAbiertos button { width: auto; margin: 0; padding: 8px 10px; font-size: 11px; background: #3a1010; color: #f7c1c1; }
+  #invGrande { background: var(--verdeO); border: 1px solid #3b6d11; border-left: 5px solid var(--verde); border-radius: 8px;
+               padding: 10px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #invGrande .c { font-family: var(--mono); font-size: 17px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+  #invGrande .d { font-size: 15px; font-weight: 700; color: #c0dd97; margin-top: 2px; }
+  #invGrande button { background: transparent; border: 1px solid #3b6d11; color: #c0dd97; padding: 10px 12px; font-size: 12px; flex: none; }
   .oculto { display: none !important; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v8.0</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v8.1</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -203,6 +208,15 @@
 
   <!-- APP -->
   <div id="pantallaApp" class="oculto">
+
+    <div id="invGrande">
+      <div style="min-width:0">
+        <div class="etq" style="color:#97c459">Escaneando en ▸</div>
+        <div class="c" id="invGrandeCod">—</div>
+        <div class="d" id="invGrandeDesc"></div>
+      </div>
+      <button id="btnCambiar2" onclick="cambiarInventario()">CAMBIAR</button>
+    </div>
 
     <div class="bloque">
       <div class="etq" style="margin-bottom:4px">Ubicación ▸ fija</div>
@@ -467,7 +481,7 @@ window.addEventListener('load', () => {
     mensaje('Falta configurar la URL del Apps Script en index.html (API_URL).', 'err');
   }
   const op = lsGet(LS_OP, '');
-  if (op) mostrarApp(op); else $('pantallaLogin').classList.remove('oculto');
+  if (op) mostrarApp(op); else { $('pantallaLogin').classList.remove('oculto'); barraSinSesion(); }
   sincronizar();
   setInterval(enviarCola, 20000);
   setInterval(() => { if (!invActual) sincronizar(); }, 20000);
@@ -485,7 +499,7 @@ function sincronizar() {
     if (antes && !d.inventario) mensaje('⚠ El inventario ' + antes + ' fue cerrado. ' + ((d.abiertos || []).length ? 'Elige otro.' : ''), 'warn');
     else if (antes && d.inventario && antes !== d.inventario) mensaje('⚠ El inventario ' + antes + ' fue cerrado. Ahora estás en ' + d.inventario + (d.descripcion ? ' · ' + d.descripcion : '') + '.', 'warn');
     aplicarInventario(d.inventario || '', d.descripcion || '', d.abiertos || []);
-    if (!d.inventario) return;
+    if (!d.inventario || !op) return;
     cargarListas(d);
     if (op && Array.isArray(d.mios)) {
       const pendientes = getHist().filter(x => x.estado === 'PENDIENTE');
@@ -558,7 +572,11 @@ function aplicarInventario(inv, desc, abiertos) {
   $('invEstado').textContent = inv ? '● ABIERTO' : (abiertos.length ? '● ELEGIR' : '● CERRADO');
   $('invEstado').classList.toggle('cerrado', !inv);
   $('btnCambiar').classList.toggle('oculto', !inv || abiertos.length < 2);
+  $('invGrandeCod').textContent = inv || '—';
+  $('invGrandeDesc').textContent = desc || (inv ? '(sin descripción)' : '');
+  $('btnCambiar2').classList.toggle('oculto', abiertos.length < 2);
   const logueado = !!lsGet(LS_OP, '');
+  if (!logueado) { invActual = ''; lsSet(LS_INV, ''); barraSinSesion(); return; }
   const bloqueado = !inv;
   $('sinInv').classList.toggle('oculto', !(logueado && bloqueado && !abiertos.length));
   $('pantallaElegir').classList.toggle('oculto', !(logueado && bloqueado && abiertos.length));
@@ -572,6 +590,14 @@ function aplicarInventario(inv, desc, abiertos) {
   $('btnGuardar').disabled = bloqueado;
   if (bloqueado && estadoCam !== 'off') detenerCamara();
   pintarHist();
+}
+function barraSinSesion() {
+  $('invCodigo').textContent = 'SE ELIGE AL ENTRAR';
+  $('invDesc').textContent = '';
+  $('invEstado').textContent = '';
+  $('btnCambiar').classList.add('oculto');
+  $('sinInv').classList.add('oculto');
+  $('pantallaElegir').classList.add('oculto');
 }
 function elegirInventario(codigo) {
   activarAudio();
@@ -603,7 +629,9 @@ function entrar() {
   const n = $('nombre').value.trim().toUpperCase();
   if (!n) return mensaje('Escribe tu nombre.', 'err');
   lsSet(LS_OP, n);
+  invActual = ''; lsSet(LS_INV, '');          // al entrar, se elige inventario (si hay uno solo, entra directo)
   mostrarApp(n);
+  $('pantallaApp').classList.add('oculto');
   sincronizar();
 }
 
@@ -629,6 +657,8 @@ async function cambiarOperador() {
   $('pantallaLogin').classList.remove('oculto');
   $('btnSalir').classList.add('oculto');
   $('nombre').value = '';
+  invActual = ''; lsSet(LS_INV, '');
+  barraSinSesion();
   $('nomOp').textContent = '—';
   $('contTu').textContent = '0';
 }
