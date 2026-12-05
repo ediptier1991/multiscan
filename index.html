@@ -122,7 +122,7 @@
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v6.1</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v6.2</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -385,7 +385,8 @@ window.addEventListener('load', () => {
   sincronizar();
   setInterval(enviarCola, 20000);
   window.addEventListener('online', enviarCola);
-  $('peso').addEventListener('keydown', e => { if (e.key === 'Enter') guardar(); });
+  // Solo se guarda con el botón GUARDAR: Enter en el teclado únicamente cierra el teclado
+  $('peso').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('peso').blur(); } });
 });
 
 /* Trae de la hoja el total y el historial del operador (la hoja manda) */
