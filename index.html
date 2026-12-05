@@ -116,13 +116,21 @@
   /* Ingreso */
   #pantallaLogin { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; margin-top: 20px; }
   #pantallaLogin h2 { font-family: var(--mono); font-size: 15px; letter-spacing: 2px; margin: 0 0 14px; color: #fff; }
+  #barraInv { display: flex; justify-content: space-between; align-items: center; padding: 7px 14px;
+              background: #101214; border-bottom: 1px solid var(--borde); font-family: var(--mono); font-size: 12px; }
+  #invCodigo { color: #fff; font-weight: 700; letter-spacing: 1px; }
+  #invEstado { color: var(--verde); font-size: 10px; letter-spacing: 1px; }
+  #invEstado.cerrado { color: var(--ambar); }
+  #sinInv { background: #3a2a06; border: 1px solid #854f0b; border-radius: 10px; padding: 18px; margin: 8px 0 16px;
+            text-align: center; font-family: var(--mono); color: #fac775; line-height: 1.5; }
+  #sinInv b { color: #fff; font-size: 16px; letter-spacing: 1px; }
   .oculto { display: none !important; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v6.2</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v7.0</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -135,8 +143,19 @@
   <div><div class="etq">Total</div><div class="val" id="contTotal">0</div><div id="contCola"></div></div>
 </div>
 
+<div id="barraInv">
+  <span><span class="etq">Inventario ▸ </span><span id="invCodigo">—</span></span>
+  <span id="invEstado">● ABIERTO</span>
+</div>
+
 <main>
   <div id="msg"></div>
+
+  <div id="sinInv" class="oculto">
+    <b>⛔ NO HAY INVENTARIO ABIERTO</b><br>
+    Espera a que el supervisor abra un inventario nuevo.<br>
+    <small>La app revisa sola cada 20 segundos.</small>
+  </div>
 
   <!-- INGRESO -->
   <div id="pantallaLogin" class="oculto">
@@ -231,6 +250,8 @@ function interpretar(raw) {
 }
 
 const LS_OP = 'inv_operador', LS_NAVE = 'inv_nave', LS_PARQ = 'inv_parqueo', LS_COLA = 'inv_cola';
+const LS_INV = 'inv_activo';
+let invActual = '';
 let scanner = null, estadoCam = 'off';           // off | on | pausa
 let ultimaLectura = '', vecesLeida = 0;
 let enviando = false, enviandoCola = false, actx = null, timerMsg = null;
@@ -341,7 +362,7 @@ async function api(accion, datos) {
 }
 
 /* ---------- historial del operador (en el celular) ---------- */
-function keyHist() { return 'inv_hist_' + lsGet(LS_OP, ''); }
+function keyHist() { return 'inv_hist_' + lsGet(LS_OP, '') + '_' + invActual; }
 function getHist() { try { return JSON.parse(lsGet(keyHist(), '[]')) || []; } catch (e) { return []; } }
 function setHist(h) { lsSet(keyHist(), JSON.stringify(h.slice(0, 1000))); pintarHist(); }
 
@@ -377,6 +398,8 @@ function pintarHist() {
 
 /* ---------- inicio ---------- */
 window.addEventListener('load', () => {
+  invActual = lsGet(LS_INV, '');
+  $('invCodigo').textContent = invActual || '—';
   if (API_URL.indexOf('http') !== 0) {
     mensaje('Falta configurar la URL del Apps Script en index.html (API_URL).', 'err');
   }
@@ -384,6 +407,7 @@ window.addEventListener('load', () => {
   if (op) mostrarApp(op); else $('pantallaLogin').classList.remove('oculto');
   sincronizar();
   setInterval(enviarCola, 20000);
+  setInterval(() => { if (!invActual) sincronizar(); }, 20000);
   window.addEventListener('online', enviarCola);
   // Solo se guarda con el botón GUARDAR: Enter en el teclado únicamente cierra el teclado
   $('peso').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('peso').blur(); } });
@@ -394,6 +418,7 @@ function sincronizar() {
   const op = lsGet(LS_OP, '');
   api('init', { operador: op }).then(d => {
     if (!d || !d.ok) return;
+    aplicarInventario(d.inventario || '');
     cargarListas(d);
     if (op && Array.isArray(d.mios)) {
       const pendientes = getHist().filter(x => x.estado === 'PENDIENTE');
@@ -401,6 +426,21 @@ function sincronizar() {
       $('contTu').textContent = d.delOperador;
     }
   }).catch(() => {});
+}
+
+/* Muestra el inventario activo; si no hay, bloquea el escaneo */
+function aplicarInventario(inv) {
+  invActual = inv;
+  lsSet(LS_INV, inv);
+  $('invCodigo').textContent = inv || 'SIN INVENTARIO';
+  $('invEstado').textContent = inv ? '● ABIERTO' : '● CERRADO';
+  $('invEstado').classList.toggle('cerrado', !inv);
+  const bloqueado = !inv;
+  $('sinInv').classList.toggle('oculto', !bloqueado || !lsGet(LS_OP, ''));
+  $('btnCamara').disabled = bloqueado;
+  $('btnGuardar').disabled = bloqueado;
+  if (bloqueado && estadoCam !== 'off') detenerCamara();
+  pintarHist();
 }
 
 function cargarListas(d) {
@@ -796,6 +836,7 @@ function mostrarPartes() {
 async function guardar() {
   activarAudio();
   if (enviando) return;
+  if (!invActual) return mensaje('No hay inventario abierto. Espera a que el supervisor abra uno.', 'err');
   const op      = lsGet(LS_OP, '');
   const pInt    = interpretar($('codigo').value);
   if (pInt && pInt.peso && !$('peso').value.trim()) $('peso').value = pInt.peso;
@@ -820,7 +861,7 @@ async function guardar() {
 
   lsSet(LS_NAVE, nave);
   lsSet(LS_PARQ, parqueo);
-  enviar({ id: nuevoId(), operador: op, codigo: codigo, peso: peso, nave: nave, parqueo: parqueo, forzar: false });
+  enviar({ id: nuevoId(), operador: op, codigo: codigo, peso: peso, nave: nave, parqueo: parqueo, forzar: false, inventario: invActual });
 }
 
 function aCola(reg, texto) {
@@ -853,6 +894,11 @@ async function procesarRespuesta(r, reg) {
     agregarHist(reg, reg.forzar ? 'DUPLICADO' : 'OK');
     mensaje(r.yaGuardado ? 'Ya estaba guardado.' : '✔ Guardado: ' + reg.codigo, 'ok');
     limpiarYSeguir();
+  } else if (r.invCambio) {
+    tono(300, 400); vibrar([200, 100, 200]);
+    mensaje('⚠ ' + (r.error || 'El inventario cambió.'), 'err');
+    aplicarInventario(r.inventario || '');
+    sincronizar();
   } else if (r.duplicado) {
     tono(300, 400); vibrar([200, 100, 200]);
     const i = r.info;
@@ -891,7 +937,7 @@ async function enviarCola() {
   const c = getCola();
   if (!c.length || enviandoCola) return;
   enviandoCola = true;
-  const reg = c[0];
+  const reg = Object.assign({}, c[0], { pendiente: true });
   let r = null;
   try { r = await api('guardar', { reg: reg }); } catch (e) { r = null; }
   enviandoCola = false;
