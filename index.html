@@ -165,7 +165,8 @@
   :root { --fondo:#0a0f12; --panel:#0f161b; --campo:#141e24; --borde:#2b3a44; --gris:#6f8894; --cian:#5fd3f3; --ambar:#f0a92b; }
   html, body { background: #0a0f12; }
   body { background-image: linear-gradient(#ffffff07 1px, transparent 1px), linear-gradient(90deg, #ffffff07 1px, transparent 1px); background-size: 16px 16px; }
-  header { background: #070b0d; border-bottom: 1px solid var(--borde); padding: 9px 12px; }
+  header { background: #070b0d; border-bottom: 2px solid var(--rojo); padding: 9px 12px; }
+  header h1 .cursor { display: inline; color: var(--rojo); animation: parpadeo 1s steps(1) infinite; }
   header h1 { letter-spacing: 3px; font-size: 15px; }
   header h1 .rojo { color: var(--rojo); }
   header h1 small { font-size: 9px; color: var(--gris); margin-left: 6px; letter-spacing: 1px; }
@@ -175,6 +176,7 @@
   #ledCam.on { color: var(--verde); animation: parpadeo 1.2s steps(1) infinite; }
   #btnSalir, #btnAdmin { background: transparent; border: 1px solid var(--borde); color: #cfd8dc; padding: 5px 9px;
                          font-size: 13px; margin: 0; border-radius: 3px; letter-spacing: 0; }
+  #btnSalir { font-size: 11px; letter-spacing: 1px; }
   .contadores { gap: 6px; padding: 10px 12px; background: transparent; border-bottom: 0; }
   .contadores > div { background: var(--panel); border: 1px solid var(--borde) !important; padding: 6px 9px; }
   .contadores .val { font-size: 21px; letter-spacing: 2px; }
@@ -232,12 +234,11 @@
 <body>
 
 <header>
-  <h1>MULTI<span class="rojo">SCAN</span><small>SYS v9.0</small></h1>
+  <h1>MULTI<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v9.2</small></h1>
   <div class="derecha">
-    <span id="estadoRed">● NET</span>
-    <span id="ledCam">● CAM</span>
+    <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
-    <button id="btnSalir" class="oculto" onclick="cambiarOperador()" aria-label="Salir">⏻</button>
+    <button id="btnSalir" class="oculto" onclick="cambiarOperador()" aria-label="Salir">SALIR</button>
   </div>
 </header>
 
@@ -487,7 +488,7 @@ function preguntar(titulo, texto, si, no) {
 /* ---------- comunicación con Apps Script ---------- */
 function estadoRed(ok) {
   const e = $('estadoRed');
-  e.textContent = ok ? '● NET' : '● SIN RED';
+  e.textContent = ok ? '● SEÑAL' : '● SIN SEÑAL';
   e.classList.toggle('off', !ok);
 }
 window.addEventListener('offline', () => estadoRed(false));
@@ -725,7 +726,7 @@ function mostrarApp(op) {
 }
 
 async function cambiarOperador() {
-  const si = await preguntar('⏻ SALIR', '¿Cerrar sesión de ' + lsGet(LS_OP, '') + '?', 'Sí, salir', 'Cancelar');
+  const si = await preguntar('SALIR', '¿Cerrar sesión de ' + lsGet(LS_OP, '') + '?', 'Sí, salir', 'Cancelar');
   if (!si) return;
   await detenerCamara();
   lsSet(LS_OP, '');
