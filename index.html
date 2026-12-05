@@ -139,13 +139,28 @@
   #admLista li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2a2e33; }
   #adminMsg { font-family: var(--mono); font-size: 13px; color: var(--ambar); margin-top: 12px; min-height: 16px; }
   #adminPin { -webkit-text-security: disc; letter-spacing: 6px; }
+  #invDesc { color: #c0dd97; font-size: 12px; font-family: Arial, sans-serif; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #invDesc:empty { display: none; }
+  #btnCambiar { background: transparent; border: 1px solid var(--borde); color: #ddd; padding: 3px 8px; font-size: 11px;
+                margin-left: 8px; border-radius: 6px; letter-spacing: 1px; }
+  #pantallaElegir h2 { font-family: var(--mono); font-size: 15px; letter-spacing: 2px; margin: 10px 0 12px; color: #fff; }
+  .tarjInv { display: block; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--borde);
+             border-left: 4px solid var(--verde); border-radius: 8px; padding: 14px; margin-bottom: 10px; color: #fff; }
+  .tarjInv .c { font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: 1px; }
+  .tarjInv .d { font-family: Arial, sans-serif; font-size: 15px; color: #c0dd97; margin-top: 4px; letter-spacing: 0; font-weight: 600; }
+  .tarjInv .n { font-family: var(--mono); font-size: 11px; color: var(--gris); margin-top: 4px; font-weight: 400; }
+  #admAbiertos, #admCerrados { list-style: none; padding: 0; margin: 6px 0 0; font-family: var(--mono); font-size: 12px; }
+  #admAbiertos li, #admCerrados li { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+                                      padding: 8px 0; border-bottom: 1px solid #2a2e33; }
+  #admAbiertos li b { color: #fff; } #admAbiertos li small, #admCerrados li small { color: var(--gris); display: block; }
+  #admin #admAbiertos button { width: auto; margin: 0; padding: 8px 10px; font-size: 11px; background: #3a1010; color: #f7c1c1; }
   .oculto { display: none !important; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v7.2</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v8.0</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -159,8 +174,8 @@
 </div>
 
 <div id="barraInv">
-  <span><span class="etq">Inventario ▸ </span><span id="invCodigo">—</span></span>
-  <span><span id="invEstado">● ABIERTO</span><button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button></span>
+  <span style="min-width:0"><span class="etq">Inv ▸ </span><span id="invCodigo">—</span><div id="invDesc"></div></span>
+  <span style="white-space:nowrap"><span id="invEstado">● ABIERTO</span><button id="btnCambiar" class="oculto" onclick="cambiarInventario()">CAMBIAR</button><button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button></span>
 </div>
 
 <main>
@@ -170,6 +185,12 @@
     <b>⛔ NO HAY INVENTARIO ABIERTO</b><br>
     Espera a que el supervisor abra un inventario nuevo.<br>
     <small>La app revisa sola cada 20 segundos.</small>
+  </div>
+
+  <!-- ELEGIR INVENTARIO -->
+  <div id="pantallaElegir" class="oculto">
+    <h2>ELIGE INVENTARIO</h2>
+    <div id="listaElegir"></div>
   </div>
 
   <!-- INGRESO -->
@@ -248,12 +269,14 @@
       </div>
     </div>
     <div id="adminPanel" class="oculto">
-      <div class="etq">Inventario activo</div>
-      <div id="admActivo">—</div>
-      <button class="btn-verde" onclick="admAccion('abrir')">▶ ABRIR NUEVO INVENTARIO</button>
-      <button class="btn-gris" onclick="admAccion('cerrar')">■ CERRAR INVENTARIO ACTIVO</button>
-      <div class="etq" style="margin-top:16px">Últimos inventarios</div>
-      <ul id="admLista"></ul>
+      <div class="etq">Nuevo inventario</div>
+      <div class="campo" style="margin-top:6px"><div class="etq">Descripción (la ven los operadores)</div>
+        <input type="text" id="admDesc" placeholder="BOBINAS NAVE 2" autocomplete="off"></div>
+      <button class="btn-verde" onclick="admAbrir()">▶ ABRIR NUEVO INVENTARIO</button>
+      <div class="etq" style="margin-top:18px">Abiertos</div>
+      <ul id="admAbiertos"></ul>
+      <div class="etq" style="margin-top:14px">Cerrados recientes</div>
+      <ul id="admCerrados"></ul>
       <button class="btn-gris" onclick="cerrarAdmin()">LISTO</button>
     </div>
     <div id="adminMsg"></div>
@@ -456,9 +479,13 @@ window.addEventListener('load', () => {
 /* Trae de la hoja el total y el historial del operador (la hoja manda) */
 function sincronizar() {
   const op = lsGet(LS_OP, '');
-  api('init', { operador: op }).then(d => {
+  const antes = invActual;
+  api('init', { operador: op, inventario: invActual }).then(d => {
     if (!d || !d.ok) return;
-    aplicarInventario(d.inventario || '');
+    if (antes && !d.inventario) mensaje('⚠ El inventario ' + antes + ' fue cerrado. ' + ((d.abiertos || []).length ? 'Elige otro.' : ''), 'warn');
+    else if (antes && d.inventario && antes !== d.inventario) mensaje('⚠ El inventario ' + antes + ' fue cerrado. Ahora estás en ' + d.inventario + (d.descripcion ? ' · ' + d.descripcion : '') + '.', 'warn');
+    aplicarInventario(d.inventario || '', d.descripcion || '', d.abiertos || []);
+    if (!d.inventario) return;
     cargarListas(d);
     if (op && Array.isArray(d.mios)) {
       const pendientes = getHist().filter(x => x.estado === 'PENDIENTE');
@@ -487,48 +514,82 @@ async function entrarAdmin() {
   const r = await admApi('estado');
   if (r && r.ok) { $('adminLogin').classList.add('oculto'); $('adminPanel').classList.remove('oculto'); }
 }
-async function admApi(op) {
+async function admApi(op, extra) {
   $('adminMsg').textContent = 'Conectando…';
   let r = null;
-  try { r = await api('admin', { op: op, pin: adminPin }); } catch (e) { $('adminMsg').textContent = '⚠ Sin conexión. Intenta de nuevo.'; return null; }
+  try { r = await api('admin', Object.assign({ op: op, pin: adminPin }, extra || {})); } catch (e) { $('adminMsg').textContent = '⚠ Sin conexión. Intenta de nuevo.'; return null; }
   if (!r.ok) {
     $('adminMsg').textContent = '⚠ ' + (r.error || 'Error');
     if (r.pinMalo) { adminPin = ''; tono(300, 400); $('adminLogin').classList.remove('oculto'); $('adminPanel').classList.add('oculto'); $('adminPin').value = ''; }
     return r;
   }
-  admActual = r.activo;
-  $('admActivo').textContent = r.activo || 'NINGUNO ABIERTO';
-  $('admActivo').classList.toggle('no', !r.activo);
-  $('admLista').innerHTML = (r.lista || []).map(x =>
-    '<li><span>' + esc(x.codigo) + '</span><span style="color:' + (x.estado === 'ABIERTO' ? '#7bc043' : '#8b9097') + '">' +
-    esc(x.estado) + ' · ' + x.registros + '</span></li>').join('');
+  const desc = x => x.descripcion ? esc(x.descripcion) : '<i>(sin descripción)</i>';
+  $('admAbiertos').innerHTML = (r.abiertos || []).length ? r.abiertos.map(x =>
+    '<li><span><b>' + esc(x.codigo) + '</b><small>' + desc(x) + ' · ' + x.registros + ' reg.</small></span>' +
+    '<button onclick="admCerrar(\'' + esc(x.codigo) + '\')">■ CERRAR</button></li>').join('')
+    : '<li><span style="color:#f0a92b">Ninguno abierto: nadie puede escanear.</span></li>';
+  $('admCerrados').innerHTML = (r.cerrados || []).map(x =>
+    '<li><span>' + esc(x.codigo) + '<small>' + desc(x) + '</small></span><small>' + x.registros + ' reg.</small></li>').join('') || '<li><small>—</small></li>';
   $('adminMsg').textContent = r.msg || '';
   return r;
 }
-async function admAccion(op) {
-  const txt = op === 'abrir'
-    ? (admActual ? 'Se CERRARÁ ' + admActual + ' (sus datos se conservan) y se abrirá un inventario NUEVO. ' : 'Se abrirá un inventario NUEVO. ') + 'Todos los operadores pasarán a escanear ahí.'
-    : (admActual ? 'Se cerrará ' + admActual + '. Nadie podrá escanear hasta que abras otro.' : 'No hay inventario abierto.');
-  if (op === 'cerrar' && !admActual) { $('adminMsg').textContent = txt; return; }
-  const si = await preguntar(op === 'abrir' ? '▶ NUEVO INVENTARIO' : '■ CERRAR INVENTARIO', txt, op === 'abrir' ? 'Sí, abrir' : 'Sí, cerrar', 'Cancelar');
+async function admAbrir() {
+  const d = $('admDesc').value.trim().toUpperCase();
+  if (!d) { $('adminMsg').textContent = '⚠ Escribe una descripción (ej. BOBINAS NAVE 2).'; $('admDesc').focus(); return; }
+  const si = await preguntar('▶ NUEVO INVENTARIO', 'Se abrirá un inventario nuevo: "' + d + '". Los que ya están abiertos siguen abiertos.', 'Sí, abrir', 'Cancelar');
   if (!si) return;
-  const r = await admApi(op);
+  const r = await admApi('abrir', { descripcion: d });
+  if (r && r.ok) { $('admDesc').value = ''; tono(2200, 150); vibrar(120); sincronizar(); }
+}
+async function admCerrar(codigo) {
+  const si = await preguntar('■ CERRAR INVENTARIO', '¿Cerrar ' + codigo + '? Los operadores que estén en él tendrán que elegir otro. Sus datos se conservan.', 'Sí, cerrar', 'Cancelar');
+  if (!si) return;
+  const r = await admApi('cerrar', { codigo: codigo });
   if (r && r.ok) { tono(2200, 150); vibrar(120); sincronizar(); }
 }
 
-/* Muestra el inventario activo; si no hay, bloquea el escaneo */
-function aplicarInventario(inv) {
+/* Inventario elegido por el operador. Sin inventario: pantalla de elegir (o aviso si no hay ninguno abierto) */
+function aplicarInventario(inv, desc, abiertos) {
   invActual = inv;
   lsSet(LS_INV, inv);
-  $('invCodigo').textContent = inv || 'SIN INVENTARIO';
-  $('invEstado').textContent = inv ? '● ABIERTO' : '● CERRADO';
+  abiertos = abiertos || [];
+  $('invCodigo').textContent = inv || (abiertos.length ? 'SIN ELEGIR' : 'SIN INVENTARIO');
+  $('invDesc').textContent = inv && desc ? desc : '';
+  $('invEstado').textContent = inv ? '● ABIERTO' : (abiertos.length ? '● ELEGIR' : '● CERRADO');
   $('invEstado').classList.toggle('cerrado', !inv);
+  $('btnCambiar').classList.toggle('oculto', !inv || abiertos.length < 2);
+  const logueado = !!lsGet(LS_OP, '');
   const bloqueado = !inv;
-  $('sinInv').classList.toggle('oculto', !bloqueado || !lsGet(LS_OP, ''));
+  $('sinInv').classList.toggle('oculto', !(logueado && bloqueado && !abiertos.length));
+  $('pantallaElegir').classList.toggle('oculto', !(logueado && bloqueado && abiertos.length));
+  if (logueado) $('pantallaApp').classList.toggle('oculto', bloqueado);
+  $('listaElegir').innerHTML = abiertos.map(x =>
+    '<button class="tarjInv" onclick="elegirInventario(\'' + esc(x.codigo) + '\')">' +
+    '<div class="c">' + esc(x.codigo) + '</div>' +
+    '<div class="d">' + (x.descripcion ? esc(x.descripcion) : '(sin descripción)') + '</div>' +
+    '<div class="n">' + x.registros + ' bobinas registradas · tocar para entrar ▸</div></button>').join('');
   $('btnCamara').disabled = bloqueado;
   $('btnGuardar').disabled = bloqueado;
   if (bloqueado && estadoCam !== 'off') detenerCamara();
   pintarHist();
+}
+function elegirInventario(codigo) {
+  activarAudio();
+  invActual = codigo;
+  lsSet(LS_INV, codigo);
+  $('listaElegir').innerHTML = '<div class="etq">Entrando a ' + esc(codigo) + '…</div>';
+  sincronizar();
+}
+function cambiarInventario() {
+  if (estadoCam !== 'off') detenerCamara();
+  invActual = '';
+  lsSet(LS_INV, '');
+  limpiarYSeguirSinCamara();
+  sincronizar();
+}
+function limpiarYSeguirSinCamara() {
+  $('codigo').value = ''; $('peso').value = ''; $('partes').textContent = '';
+  try { pintarLectura('', ''); } catch (e) {}
 }
 
 function cargarListas(d) {
@@ -985,7 +1046,7 @@ async function procesarRespuesta(r, reg) {
   } else if (r.invCambio) {
     tono(300, 400); vibrar([200, 100, 200]);
     mensaje('⚠ ' + (r.error || 'El inventario cambió.'), 'err');
-    aplicarInventario(r.inventario || '');
+    invActual = ''; lsSet(LS_INV, '');
     sincronizar();
   } else if (r.duplicado) {
     tono(300, 400); vibrar([200, 100, 200]);
