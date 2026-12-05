@@ -124,13 +124,28 @@
   #sinInv { background: #3a2a06; border: 1px solid #854f0b; border-radius: 10px; padding: 18px; margin: 8px 0 16px;
             text-align: center; font-family: var(--mono); color: #fac775; line-height: 1.5; }
   #sinInv b { color: #fff; font-size: 16px; letter-spacing: 1px; }
+  #btnAdmin { background: transparent; border: 1px solid var(--borde); color: #bbb; padding: 3px 9px; font-size: 14px;
+              margin-left: 10px; border-radius: 6px; letter-spacing: 0; }
+  #admin { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: flex; align-items: center;
+           justify-content: center; padding: 16px; z-index: 9; }
+  #admin .caja { background: var(--panel); border: 1px solid var(--borde); border-top: 4px solid var(--ambar);
+                 border-radius: 10px; padding: 16px; max-width: 420px; width: 100%; max-height: 92vh; overflow-y: auto; }
+  #admin h3 { margin: 0 0 12px; font-family: var(--mono); font-size: 15px; letter-spacing: 1.5px; color: #fff; }
+  #admin button { width: 100%; margin-top: 10px; }
+  #admin .fila button { margin-top: 12px; }
+  #admActivo { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--verde); margin: 4px 0 6px; }
+  #admActivo.no { color: var(--ambar); }
+  #admLista { list-style: none; padding: 0; margin: 6px 0 0; font-family: var(--mono); font-size: 12px; }
+  #admLista li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2a2e33; }
+  #adminMsg { font-family: var(--mono); font-size: 13px; color: var(--ambar); margin-top: 12px; min-height: 16px; }
+  #adminPin { -webkit-text-security: disc; letter-spacing: 6px; }
   .oculto { display: none !important; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>MULTISCAN<span class="cursor">_</span><small>v7.0</small></h1>
+  <h1>MULTISCAN<span class="cursor">_</span><small>v7.2</small></h1>
   <div class="derecha">
     <span id="estadoRed">● EN LÍNEA</span>
     <button id="btnSalir" class="oculto" onclick="cambiarOperador()">⏻ SALIR</button>
@@ -145,7 +160,7 @@
 
 <div id="barraInv">
   <span><span class="etq">Inventario ▸ </span><span id="invCodigo">—</span></span>
-  <span id="invEstado">● ABIERTO</span>
+  <span><span id="invEstado">● ABIERTO</span><button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button></span>
 </div>
 
 <main>
@@ -219,6 +234,31 @@
     </div>
   </div>
 </main>
+
+<!-- PANEL ADMINISTRADOR -->
+<div id="admin" class="oculto">
+  <div class="caja">
+    <h3>⚙ ADMINISTRADOR</h3>
+    <div id="adminLogin">
+      <div class="campo"><div class="etq">PIN de administrador</div>
+        <input type="text" id="adminPin" inputmode="numeric" autocomplete="off"></div>
+      <div class="fila">
+        <button class="btn-gris" onclick="cerrarAdmin()">CANCELAR</button>
+        <button class="btn-rojo" onclick="entrarAdmin()">ENTRAR</button>
+      </div>
+    </div>
+    <div id="adminPanel" class="oculto">
+      <div class="etq">Inventario activo</div>
+      <div id="admActivo">—</div>
+      <button class="btn-verde" onclick="admAccion('abrir')">▶ ABRIR NUEVO INVENTARIO</button>
+      <button class="btn-gris" onclick="admAccion('cerrar')">■ CERRAR INVENTARIO ACTIVO</button>
+      <div class="etq" style="margin-top:16px">Últimos inventarios</div>
+      <ul id="admLista"></ul>
+      <button class="btn-gris" onclick="cerrarAdmin()">LISTO</button>
+    </div>
+    <div id="adminMsg"></div>
+  </div>
+</div>
 
 <!-- VENTANA DE CONFIRMACIÓN -->
 <div id="modal">
@@ -426,6 +466,54 @@ function sincronizar() {
       $('contTu').textContent = d.delOperador;
     }
   }).catch(() => {});
+}
+
+/* ---------- Administrador (PIN validado en el servidor; no se guarda en el celular) ---------- */
+let adminPin = '', admActual = null;
+function abrirAdmin() {
+  activarAudio();
+  $('admin').classList.remove('oculto');
+  $('adminMsg').textContent = '';
+  if (adminPin) { $('adminLogin').classList.add('oculto'); $('adminPanel').classList.remove('oculto'); admApi('estado'); return; }
+  $('adminLogin').classList.remove('oculto'); $('adminPanel').classList.add('oculto');
+  $('adminPin').value = '';
+  setTimeout(() => $('adminPin').focus(), 150);
+}
+function cerrarAdmin() { $('admin').classList.add('oculto'); }
+async function entrarAdmin() {
+  const pin = $('adminPin').value.trim();
+  if (!pin) return;
+  adminPin = pin;
+  const r = await admApi('estado');
+  if (r && r.ok) { $('adminLogin').classList.add('oculto'); $('adminPanel').classList.remove('oculto'); }
+}
+async function admApi(op) {
+  $('adminMsg').textContent = 'Conectando…';
+  let r = null;
+  try { r = await api('admin', { op: op, pin: adminPin }); } catch (e) { $('adminMsg').textContent = '⚠ Sin conexión. Intenta de nuevo.'; return null; }
+  if (!r.ok) {
+    $('adminMsg').textContent = '⚠ ' + (r.error || 'Error');
+    if (r.pinMalo) { adminPin = ''; tono(300, 400); $('adminLogin').classList.remove('oculto'); $('adminPanel').classList.add('oculto'); $('adminPin').value = ''; }
+    return r;
+  }
+  admActual = r.activo;
+  $('admActivo').textContent = r.activo || 'NINGUNO ABIERTO';
+  $('admActivo').classList.toggle('no', !r.activo);
+  $('admLista').innerHTML = (r.lista || []).map(x =>
+    '<li><span>' + esc(x.codigo) + '</span><span style="color:' + (x.estado === 'ABIERTO' ? '#7bc043' : '#8b9097') + '">' +
+    esc(x.estado) + ' · ' + x.registros + '</span></li>').join('');
+  $('adminMsg').textContent = r.msg || '';
+  return r;
+}
+async function admAccion(op) {
+  const txt = op === 'abrir'
+    ? (admActual ? 'Se CERRARÁ ' + admActual + ' (sus datos se conservan) y se abrirá un inventario NUEVO. ' : 'Se abrirá un inventario NUEVO. ') + 'Todos los operadores pasarán a escanear ahí.'
+    : (admActual ? 'Se cerrará ' + admActual + '. Nadie podrá escanear hasta que abras otro.' : 'No hay inventario abierto.');
+  if (op === 'cerrar' && !admActual) { $('adminMsg').textContent = txt; return; }
+  const si = await preguntar(op === 'abrir' ? '▶ NUEVO INVENTARIO' : '■ CERRAR INVENTARIO', txt, op === 'abrir' ? 'Sí, abrir' : 'Sí, cerrar', 'Cancelar');
+  if (!si) return;
+  const r = await admApi(op);
+  if (r && r.ok) { tono(2200, 150); vibrar(120); sincronizar(); }
 }
 
 /* Muestra el inventario activo; si no hay, bloquea el escaneo */
