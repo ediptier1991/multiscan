@@ -3,8 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#0e0f11">
-<title>MULTISCAN</title>
+<meta name="theme-color" content="#070b0d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="IRONSCAN">
+<title>IRONSCAN</title>
 <style>
   :root { --fondo:#16181b; --panel:#1e2125; --campo:#25292e; --borde:#363b42; --texto:#ececec; --gris:#8b9097;
           --rojo:#e3342f; --verde:#7bc043; --verdeO:#173404; --ambar:#f0a92b; --mono:ui-monospace,'Roboto Mono',Menlo,Consolas,monospace; }
@@ -162,6 +169,9 @@
   .oculto { display: none !important; }
 
   /* ================= v9 · HUD INDUSTRIAL ================= */
+  :root { --rojo: #d4a72c; }                 /* v11: acento DORADO de IRONSCAN (verde/rojo solo para OK/error) */
+  .btn-rojo { background: linear-gradient(180deg, #f0cd6a 0%, #d4a72c 45%, #a9801e 100%); color: #14110a; text-shadow: none; }
+  #btnCamara.activo { background: #2c3036; color: #ddd; }
   :root { --fondo:#0a0f12; --panel:#0f161b; --campo:#141e24; --borde:#2b3a44; --gris:#6f8894; --cian:#5fd3f3; --ambar:#f0a92b; }
   html, body { background: #0a0f12; }
   body { background-image: linear-gradient(#ffffff07 1px, transparent 1px), linear-gradient(90deg, #ffffff07 1px, transparent 1px); background-size: 16px 16px; }
@@ -234,7 +244,7 @@
 <body>
 
 <header>
-  <h1>MULTI<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v9.2</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v11.0</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -270,10 +280,13 @@
 
   <!-- INGRESO -->
   <div id="pantallaLogin" class="oculto">
+    <div style="text-align:center;margin:4px 0 16px"><img src="icon-192.png" alt="IRONSCAN" style="width:120px;height:120px;border:1px solid #3a3320"></div>
     <h2>¿QUIÉN ESCANEA?</h2>
     <div class="campo"><div class="etq">Tu nombre</div><input type="text" id="nombre" placeholder="JUAN PÉREZ" autocomplete="off"></div>
     <br>
     <button class="btn-rojo" style="width:100%" onclick="entrar()">▶ EMPEZAR</button>
+    <button id="btnInstalar" class="btn-gris oculto" style="width:100%;margin-top:10px" onclick="instalarApp()">📲 INSTALAR APP EN ESTE CELULAR</button>
+    <div id="ayudaIOS" class="oculto etq" style="margin-top:10px;line-height:1.6;letter-spacing:1px">📲 PARA INSTALAR EN IPHONE: toca <b style="color:#fff">Compartir ⬆</b> y luego <b style="color:#fff">Agregar a inicio</b>.</div>
   </div>
 
   <!-- APP -->
@@ -484,6 +497,29 @@ function preguntar(titulo, texto, si, no) {
     $('mNo').onclick = () => { $('modal').style.display = 'none'; resolve(false); };
   });
 }
+
+/* ---------- App instalable (PWA) ---------- */
+let eventoInstalar = null;
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  eventoInstalar = e;
+  $('btnInstalar').classList.remove('oculto');
+});
+window.addEventListener('appinstalled', () => { $('btnInstalar').classList.add('oculto'); mensaje('✔ IRONSCAN instalada. Ábrela desde el ícono de tu pantalla.', 'ok'); });
+async function instalarApp() {
+  if (!eventoInstalar) return;
+  eventoInstalar.prompt();
+  try { await eventoInstalar.userChoice; } catch (e) {}
+  eventoInstalar = null;
+  $('btnInstalar').classList.add('oculto');
+}
+function esApp() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+window.addEventListener('load', () => {
+  if (!esApp() && /iPhone|iPad|iPod/i.test(navigator.userAgent)) $('ayudaIOS').classList.remove('oculto');
+});
 
 /* ---------- comunicación con Apps Script ---------- */
 function estadoRed(ok) {
@@ -858,7 +894,7 @@ function esIOS() { return /iPhone|iPad|iPod/i.test(navigator.userAgent); }
 function mostrarAyudaCamara(error) {
   let titulo, pasos;
   if (error === 'NotAllowedError' || error === 'SecurityError') {
-    titulo = '🔒 La cámara está bloqueada para MULTISCAN';
+    titulo = '🔒 La cámara está bloqueada para IRONSCAN';
     pasos = esIOS()
       ? '1. Toca <b>aA</b> en la barra de dirección (abajo o arriba).<br>2. <b>Configuración del sitio web</b> → <b>Cámara</b> → <b>Permitir</b>.<br>3. Toca <b>RECARGAR</b>.'
       : '1. Toca el ícono <b>⚙️ / 🔒</b> a la izquierda de la dirección (arriba).<br>2. <b>Permisos</b> → <b>Cámara</b> → <b>Permitir</b>.<br>3. Toca <b>RECARGAR</b>.<br><small>Si no aparece: Chrome ⋮ → Configuración → Configuración de sitios → Cámara → busca ediptier1991.github.io → Permitir.</small>';
