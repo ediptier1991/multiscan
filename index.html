@@ -161,6 +161,9 @@
                                       padding: 8px 0; border-bottom: 1px solid #2a2e33; }
   #admAbiertos li b { color: #fff; } #admAbiertos li small, #admCerrados li small { color: var(--gris); display: block; }
   #admin #admAbiertos button { width: auto; margin: 0; padding: 8px 10px; font-size: 11px; background: #3a1010; color: #f7c1c1; }
+  #admin .acc { display: flex; gap: 6px; flex: none; }
+  #admin #admAbiertos button.desc, #admin #admCerrados button.desc { width: auto; margin: 0; padding: 8px 10px; font-size: 11px;
+                                    background: #0f2a33; color: #5fd3f3; border: 1px solid #1f4b58; }
   #invGrande { background: var(--verdeO); border: 1px solid #3b6d11; border-left: 5px solid var(--verde); border-radius: 8px;
                padding: 10px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   #invGrande .c { font-family: var(--mono); font-size: 17px; font-weight: 700; color: #fff; letter-spacing: 1px; }
@@ -244,7 +247,7 @@
 <body>
 
 <header>
-  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v11.0</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v11.1</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -651,13 +654,54 @@ async function admApi(op, extra) {
   const desc = x => x.descripcion ? esc(x.descripcion) : '<i>(sin descripción)</i>';
   $('admAbiertos').innerHTML = (r.abiertos || []).length ? r.abiertos.map(x =>
     '<li><span><b>' + esc(x.codigo) + '</b><small>' + desc(x) + ' · ' + x.registros + ' reg.</small></span>' +
-    '<button onclick="admCerrar(\'' + esc(x.codigo) + '\')">■ CERRAR</button></li>').join('')
+    '<span class="acc"><button class="desc" onclick="admDescargar(\'' + esc(x.codigo) + '\')" aria-label="Descargar Excel">⬇ EXCEL</button>' +
+    '<button onclick="admCerrar(\'' + esc(x.codigo) + '\')">■ CERRAR</button></span></li>').join('')
     : '<li><span style="color:#f0a92b">Ninguno abierto: nadie puede escanear.</span></li>';
   $('admCerrados').innerHTML = (r.cerrados || []).map(x =>
-    '<li><span>' + esc(x.codigo) + '<small>' + desc(x) + '</small></span><small>' + x.registros + ' reg.</small></li>').join('') || '<li><small>—</small></li>';
+    '<li><span>' + esc(x.codigo) + '<small>' + desc(x) + ' · ' + x.registros + ' reg.</small></span>' +
+    '<span class="acc"><button class="desc" onclick="admDescargar(\'' + esc(x.codigo) + '\')" aria-label="Descargar Excel">⬇ EXCEL</button></span></li>').join('') || '<li><small>—</small></li>';
   $('adminMsg').textContent = r.msg || '';
   return r;
 }
+/* Descarga a Excel (.xlsx) de un inventario — solo desde el panel ADMIN */
+let cargandoXLSX = null;
+function cargarXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  if (cargandoXLSX) return cargandoXLSX;
+  cargandoXLSX = new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = () => ok(); sc.onerror = () => { cargandoXLSX = null; mal(new Error('No se pudo cargar el generador de Excel')); };
+    document.head.appendChild(sc);
+  });
+  return cargandoXLSX;
+}
+async function admDescargar(codigo) {
+  $('adminMsg').textContent = '⬇ Preparando Excel de ' + codigo + '…';
+  let r = null;
+  try {
+    [r] = await Promise.all([api('admin', { op: 'exportar', pin: adminPin, codigo: codigo }), cargarXLSX()]);
+  } catch (e) { $('adminMsg').textContent = '⚠ ' + (e.message || 'Sin conexión. Intenta de nuevo.'); return; }
+  if (!r || !r.ok) { $('adminMsg').textContent = '⚠ ' + ((r && r.error) || 'No se pudo descargar.'); return; }
+  const cab = ['FECHA_HORA', 'OPERADOR', 'CODIGO', 'MATERIAL', 'LOTE', 'PESO_T', 'NAVE', 'PARQUEO', 'OBSERVACION'];
+  const ws = XLSX.utils.aoa_to_sheet([cab].concat(r.filas));
+  // Código, material, lote, nave y parqueo como TEXTO (evita que 250806E241 se vuelva número); peso con 3 decimales
+  for (let i = 0; i < r.filas.length; i++) {
+    [2, 3, 4, 6, 7].forEach(c => { const ref = XLSX.utils.encode_cell({ r: i + 1, c: c }); if (ws[ref]) { ws[ref].t = 's'; ws[ref].v = String(ws[ref].v); } });
+    const p = ws[XLSX.utils.encode_cell({ r: i + 1, c: 5 })]; if (p) { p.t = 'n'; p.z = '0.000'; }
+  }
+  ws['!cols'] = [{ wch: 20 }, { wch: 22 }, { wch: 24 }, { wch: 11 }, { wch: 14 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 13 }];
+  ws['!autofilter'] = { ref: 'A1:I' + (r.filas.length + 1) };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, r.codigo.slice(0, 31));
+  const hoy = new Date(), dd = n => String(n).padStart(2, '0');
+  const limpio = t => String(t || '').replace(/[^A-Za-z0-9.\-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const nombre = 'IRONSCAN_' + r.codigo + (r.descripcion ? '_' + limpio(r.descripcion) : '') + '_' + dd(hoy.getDate()) + '-' + dd(hoy.getMonth() + 1) + '-' + hoy.getFullYear() + '.xlsx';
+  XLSX.writeFile(wb, nombre);
+  tono(2200, 150);
+  $('adminMsg').textContent = '✔ Descargado: ' + nombre + ' (' + r.filas.length + ' registros). Búscalo en Descargas.';
+}
+
 async function admAbrir() {
   const d = $('admDesc').value.trim().toUpperCase();
   if (!d) { $('adminMsg').textContent = '⚠ Escribe una descripción (ej. BOBINAS NAVE 2).'; $('admDesc').focus(); return; }
