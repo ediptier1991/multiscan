@@ -147,6 +147,11 @@
   #adminMsg { font-family: var(--mono); font-size: 13px; color: var(--ambar); margin-top: 12px; min-height: 16px; }
   #adminPin { -webkit-text-security: disc; letter-spacing: 6px; }
   :root { --oro: #d4a72c; }
+  #admin .caja { position: relative; }
+  #admin #admX { position: absolute; top: 12px; right: 12px; width: auto; margin: 0; padding: 4px 12px; font-size: 17px;
+                 background: transparent; border: 1px solid #3a4650; color: #9fb0ba; border-radius: 6px; }
+  #admin #admSalir { background: transparent; border: 1px solid #5a2222; color: #f0a0a0; font-size: 13px; letter-spacing: 2px; }
+  .notaSalir { font-family: var(--mono); font-size: 11px; color: var(--gris); text-align: center; margin-top: 6px; }
   .btn-oro { background: linear-gradient(180deg, #f0cc5c 0%, #d4a72c 50%, #b8901c 100%); color: #1a1405; }
   .btn-oro:disabled { background: #2c3036; color: #6b7a84; opacity: 1; }
   .btn-verde2 { background: #2f8a1f; color: #fff; }
@@ -269,7 +274,7 @@
 <body>
 
 <header>
-  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12.1</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -391,6 +396,7 @@
 <!-- PANEL ADMINISTRADOR -->
 <div id="admin" class="oculto">
   <div class="caja">
+    <button id="admX" onclick="cerrarAdmin()" aria-label="Cerrar">✕</button>
     <h3>⚙ ADMINISTRADOR</h3>
     <div id="adminLogin">
       <div class="campo"><div class="etq">PIN de administrador</div>
@@ -417,7 +423,9 @@
       <ul id="admAbiertos"></ul>
       <div class="etq" style="margin-top:14px">Cerrados recientes</div>
       <ul id="admCerrados"></ul>
-      <button class="btn-gris" onclick="cerrarAdmin()">LISTO</button>
+      <button class="btn-gris" onclick="cerrarAdmin()">◀ VOLVER A LA APP</button>
+      <button id="admSalir" onclick="salirAdmin()">⏻ SALIR DE ADMINISTRADOR</button>
+      <div class="notaSalir">Cierra la sesión: la próxima vez pide el PIN</div>
     </div>
     <div id="compPanel" class="oculto">
       <div class="etq" style="color:var(--oro)">▦ Generar comparativo IRONSCAN vs SAP</div>
@@ -1014,6 +1022,7 @@ function abrirAdmin() {
   setTimeout(() => $('adminPin').focus(), 150);
 }
 function cerrarAdmin() { $('admin').classList.add('oculto'); }
+function salirAdmin() { adminPin = ''; $('adminPin').value = ''; cerrarAdmin(); tono(900, 120); }
 async function entrarAdmin() {
   const pin = $('adminPin').value.trim();
   if (!pin) return;
