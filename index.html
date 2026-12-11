@@ -146,6 +146,23 @@
   #admLista li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2a2e33; }
   #adminMsg { font-family: var(--mono); font-size: 13px; color: var(--ambar); margin-top: 12px; min-height: 16px; }
   #adminPin { -webkit-text-security: disc; letter-spacing: 6px; }
+  :root { --oro: #d4a72c; }
+  .btn-oro { background: linear-gradient(180deg, #f0cc5c 0%, #d4a72c 50%, #b8901c 100%); color: #1a1405; }
+  .btn-oro:disabled { background: #2c3036; color: #6b7a84; opacity: 1; }
+  .btn-verde2 { background: #2f8a1f; color: #fff; }
+  .btn-desc { background: #0f2a33; color: #5fd3f3; border: 1px solid #1f4b58 !important; }
+  #admNuevoCaja { border: 1px solid #2f8a1f; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  .up { display: block; border: 1px dashed #4a5964; border-radius: 8px; padding: 13px; margin-top: 6px; cursor: pointer;
+        font-family: var(--mono); color: #ddd; }
+  .up input { display: none; }
+  .up b { display: block; font-size: 13px; letter-spacing: 1px; word-break: break-all; }
+  .up small { display: block; font-size: 11px; color: var(--gris); margin-top: 4px; }
+  .up.ok { border: 1px solid #2f8a1f; background: #13280f; } .up.ok b { color: #8fe07a; } .up.ok small { color: #7fbf6e; }
+  .up.mal { border: 1px solid #a32d2d; background: #2a1010; } .up.mal b { color: #f7a0a0; } .up.mal small { color: #e08a8a; }
+  #compRes { margin-top: 12px; }
+  #compKpi { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  #compKpi div { background: #16191d; border: 1px solid var(--borde); border-radius: 6px; padding: 8px; font-family: var(--mono); font-size: 11px; color: #9fb0ba; }
+  #compKpi b { display: block; font-size: 20px; }
   #invDesc { color: #c0dd97; font-size: 12px; font-family: Arial, sans-serif; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #invDesc:empty { display: none; }
   #btnCambiar { background: transparent; border: 1px solid var(--borde); color: #ddd; padding: 3px 8px; font-size: 11px;
@@ -252,7 +269,7 @@
 <body>
 
 <header>
-  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v11.2</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -384,15 +401,38 @@
       </div>
     </div>
     <div id="adminPanel" class="oculto">
-      <div class="etq">Nuevo inventario</div>
-      <div class="campo" style="margin-top:6px"><div class="etq">Descripción (la ven los operadores)</div>
-        <input type="text" id="admDesc" placeholder="BOBINAS NAVE 2" autocomplete="off"></div>
-      <button class="btn-verde" onclick="admAbrir()">▶ ABRIR NUEVO INVENTARIO</button>
+      <div class="etq">Acciones</div>
+      <button class="btn-oro" onclick="compAbrir()">▦ GENERAR COMPARATIVO</button>
+      <button class="btn-verde" id="admBtnNuevo" onclick="admNuevo(true)">▶ ABRIR NUEVO INVENTARIO</button>
+      <div id="admNuevoCaja" class="oculto">
+        <div class="etq" style="color:var(--verde)">Nuevo inventario</div>
+        <div class="campo" style="margin-top:6px"><div class="etq">Descripción (la ven los operadores)</div>
+          <input type="text" id="admDesc" placeholder="BOBINAS NAVE 2" autocomplete="off"></div>
+        <div class="fila">
+          <button class="btn-gris" onclick="admNuevo(false)">CANCELAR</button>
+          <button class="btn-verde2" onclick="admAbrir()">✔ CREAR</button>
+        </div>
+      </div>
       <div class="etq" style="margin-top:18px">Abiertos</div>
       <ul id="admAbiertos"></ul>
       <div class="etq" style="margin-top:14px">Cerrados recientes</div>
       <ul id="admCerrados"></ul>
       <button class="btn-gris" onclick="cerrarAdmin()">LISTO</button>
+    </div>
+    <div id="compPanel" class="oculto">
+      <div class="etq" style="color:var(--oro)">▦ Generar comparativo IRONSCAN vs SAP</div>
+      <div class="etq" style="margin-top:14px">Archivo 1 · Escaneo IRONSCAN</div>
+      <label class="up" id="up1"><input type="file" accept=".xlsx,.xls,.csv" onchange="compCargar(1,this)">
+        <b>⬆ CARGAR EXCEL ESCANEADO</b><small>El que baja con ⬇ EXCEL</small></label>
+      <div class="etq" style="margin-top:12px">Archivo 2 · Referencia SAP</div>
+      <label class="up" id="up2"><input type="file" accept=".xlsx,.xls,.csv" onchange="compCargar(2,this)">
+        <b>⬆ CARGAR REPORTE SAP</b><small>Exportación de stock (.xlsx)</small></label>
+      <button id="btnComp" class="btn-oro" disabled onclick="compGenerar()">▶ GENERAR DOCUMENTO DE RESULTADOS</button>
+      <div id="compRes" class="oculto">
+        <div id="compKpi"></div>
+        <button class="btn-desc" onclick="compDescargar()">⬇ DESCARGAR RESULTADOS (EXCEL)</button>
+      </div>
+      <button class="btn-gris" onclick="compVolver()">◀ VOLVER</button>
     </div>
     <div id="adminMsg"></div>
   </div>
@@ -509,6 +549,323 @@ function preguntar(titulo, texto, si, no) {
     $('mSi').onclick = () => { $('modal').style.display = 'none'; resolve(true); };
     $('mNo').onclick = () => { $('modal').style.display = 'none'; resolve(false); };
   });
+}
+
+/* ================= COMPARATIVO IRONSCAN vs SAP (todo en el celular) ================= */
+const TOL_T = 0.005, UNIDAD_T = 'T';
+const comp = { esc: null, sap: null, res: null };
+function numC(v) {
+  if (typeof v === 'number') return v;
+  let s = String(v == null ? '' : v).trim().replace(/\s/g, '');
+  if (!s) return 0;
+  const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
+  if (c > -1 && p > -1) s = c > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (c > -1) s = s.replace(',', '.');
+  const n = parseFloat(s); return isNaN(n) ? 0 : n;
+}
+function compAbrir() {
+  $('adminPanel').classList.add('oculto'); $('compPanel').classList.remove('oculto');
+  $('adminMsg').textContent = '';
+  cargarXLSX().catch(e => { $('adminMsg').textContent = '⚠ ' + e.message; });
+}
+function compVolver() {
+  $('compPanel').classList.add('oculto'); $('adminPanel').classList.remove('oculto');
+  $('adminMsg').textContent = '';
+}
+function compUp(n, est, titulo, detalle) {
+  const u = $('up' + n);
+  u.classList.remove('ok', 'mal'); if (est) u.classList.add(est);
+  u.querySelector('b').textContent = titulo; u.querySelector('small').textContent = detalle;
+  $('btnComp').disabled = !(comp.esc && comp.sap);
+  $('compRes').classList.add('oculto'); comp.res = null;
+}
+function leerLibro(file) {
+  return file.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    return wb.SheetNames.map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) }));
+  });
+}
+function buscaCab(filas, pruebas) {
+  for (let i = 0; i < Math.min(15, filas.length); i++) {
+    const r = filas[i].map(v => String(v).trim().toLowerCase());
+    if (pruebas(r)) return { i: i, r: r };
+  }
+  return null;
+}
+const esIron = r => r.indexOf('operador') > -1 && (r.indexOf('codigo') > -1 || r.indexOf('lote') > -1);
+const esSap = r => r.indexOf('material') > -1 && r.indexOf('lote') > -1 && r.some(x => x.indexOf('libre') === 0);
+
+async function compCargar(n, input) {
+  const file = input.files && input.files[0]; input.value = '';
+  if (!file) return;
+  if (n === 1) comp.esc = null; else comp.sap = null;
+  compUp(n, '', '… LEYENDO ' + file.name, '');
+  try {
+    await cargarXLSX();
+    const hojas = await leerLibro(file);
+    if (n === 1) {
+      let h = null, cab = null;
+      for (const x of hojas) { cab = buscaCab(x.filas, esIron); if (cab) { h = x; break; } }
+      if (!h) {
+        const pareceSap = hojas.some(x => buscaCab(x.filas, esSap));
+        throw new Error(pareceSap ? 'Este parece el reporte SAP: cárgalo en el botón 2' : 'No es un Excel de IRONSCAN (falta la columna OPERADOR)');
+      }
+      const r = cab.r, ix = k => r.indexOf(k);
+      const cF = ix('fecha_hora'), cO = ix('operador'), cC = ix('codigo'), cM = ix('material'), cL = ix('lote'),
+            cP = r.findIndex(x => x.indexOf('peso') === 0), cN = ix('nave'), cQ = ix('parqueo');
+      const esc = [];
+      h.filas.slice(cab.i + 1).forEach(f => {
+        let k = '';
+        if (cM > -1 && cL > -1 && String(f[cM]).trim() && String(f[cL]).trim()) k = String(f[cM]).trim() + '-' + String(f[cL]).trim();
+        else if (cC > -1) k = String(f[cC]).trim();
+        k = k.toUpperCase();
+        if (!k) return;
+        esc.push([cF > -1 ? f[cF] : '', cO > -1 ? String(f[cO]) : '', k, '', '', cP > -1 ? numC(f[cP]) : 0,
+                  cN > -1 ? String(f[cN]) : '', cQ > -1 ? String(f[cQ]) : '']);
+      });
+      if (!esc.length) throw new Error('El archivo no tiene bobinas escaneadas');
+      const m = (h.nombre + ' ' + file.name).match(/INV-\d{4}-\d{2}-\d{2}(?:-\d+)?/);
+      comp.esc = { filas: esc, codigo: m ? m[0] : '', archivo: file.name };
+      const unicas = new Set(esc.map(e => e[2])).size;
+      compUp(1, 'ok', '✔ ' + file.name, unicas + ' bobinas escaneadas · tocar para cambiar');
+    } else {
+      let h = null, cab = null;
+      for (const x of hojas) { cab = buscaCab(x.filas, esSap); if (cab) { h = x; break; } }
+      if (!h) {
+        const pareceIron = hojas.some(x => buscaCab(x.filas, esIron));
+        throw new Error(pareceIron ? 'Este es el Excel de IRONSCAN: cárgalo en el botón 1' : 'No encontré las columnas Material, Lote y Libre utilización de SAP');
+      }
+      const sap = leerSapJS(h.filas, cab.i);
+      if (sap.alertas.length) throw new Error(sap.alertas.length + ' lotes vienen como número dañado (ej. ' + sap.alertas[0] + '). Exporta de nuevo desde SAP');
+      const nb = Object.keys(sap.mapa).length;
+      if (!nb) throw new Error('No hay bobinas en unidad T en este reporte');
+      comp.sap = Object.assign(sap, { archivo: file.name });
+      compUp(2, 'ok', '✔ ' + file.name, nb + ' bobinas (unidad T' + (sap.almacenes.length ? ', ' + sap.almacenes.join(' y ') : '') + ') · tocar para cambiar');
+    }
+    tono(1800, 90);
+  } catch (e) {
+    compUp(n, 'mal', '✖ ' + file.name, (e.message || 'No se pudo leer') + ' · tocar para elegir otro');
+    tono(300, 300);
+  }
+}
+
+function leerSapJS(valores, fila) {
+  const r = valores[fila].map(v => String(v).trim().toLowerCase());
+  const busca = (...nombres) => r.findIndex(x => nombres.some(n => x === n || x.indexOf(n) === 0));
+  const col = { mat: r.indexOf('material'), txt: busca('texto breve'), alm: busca('almacén', 'almacen'), um: busca('unidad medida', 'unidad'),
+                lib: busca('libre utiliz', 'libre'), blo: busca('bloqueado'), tra: busca('trans'), lote: r.indexOf('lote') };
+  const mapa = {}, alertas = [], desc = {}, almSet = new Set();
+  let otrasUnidades = 0;
+  for (let i = fila + 1; i < valores.length; i++) {
+    const f = valores[i];
+    const mat = String(f[col.mat]).trim();
+    if (mat && col.txt > -1 && !desc[mat]) desc[mat] = String(f[col.txt]).trim();
+    const lb = f[col.lote], lote = String(lb).trim().toUpperCase();
+    if (!mat || !lote) continue;
+    const um = col.um > -1 ? String(f[col.um]).trim().toUpperCase() : UNIDAD_T;
+    if (um !== UNIDAD_T) { otrasUnidades++; continue; }
+    if (typeof lb === 'number' && /e/i.test(String(lb))) alertas.push(mat + ' / ' + lb);
+    const k = mat + '-' + lote;
+    if (!mapa[k]) mapa[k] = { mat: mat, txt: col.txt > -1 ? String(f[col.txt]).trim() : '', lote: lote, alm: [], lib: 0, blo: 0, tra: 0 };
+    const m = mapa[k];
+    m.lib += numC(f[col.lib]); m.blo += col.blo > -1 ? numC(f[col.blo]) : 0; m.tra += col.tra > -1 ? numC(f[col.tra]) : 0;
+    const a = col.alm > -1 ? String(f[col.alm]).trim() : '';
+    if (a && m.alm.indexOf(a) < 0) m.alm.push(a);
+    if (a) almSet.add(a);
+  }
+  return { mapa: mapa, alertas: alertas, otrasUnidades: otrasUnidades, desc: desc, almacenes: Array.from(almSet).sort() };
+}
+const totS = s => s.lib + s.blo + s.tra;
+function cruzarJS(sap, escaneos, desc) {
+  const fis = {};
+  escaneos.forEach(f => {
+    const k = f[2]; if (!k) return;
+    if (!fis[k]) fis[k] = { veces: 0, peso: Number(f[5]) || 0, nave: f[6], parqueo: f[7], op: f[1], fecha: f[0] };
+    fis[k].veces++;
+  });
+  const sapPorLote = {};
+  Object.keys(sap).forEach(k => { if (!fis[k]) (sapPorLote[sap[k].lote] = sapPorLote[sap[k].lote] || []).push(k); });
+  const emparejado = {}, usadoSap = {};
+  Object.keys(fis).forEach(k => {
+    if (sap[k]) return;
+    const m = k.match(/^(\d+)-(.+)$/); if (!m) return;
+    const cands = (sapPorLote[m[2]] || []).filter(ks => !usadoSap[ks]);
+    if (!cands.length) return;
+    const pF = fis[k].peso;
+    cands.sort((x, y) => Math.abs(totS(sap[x]) - pF) - Math.abs(totS(sap[y]) - pF));
+    emparejado[k] = cands[0]; usadoSap[cands[0]] = k;
+  });
+  const filas = [];
+  Object.keys(sap).forEach(k => {
+    const s = sap[k], pSap = totS(s);
+    const estSap = s.blo > 0 ? (s.lib > 0 ? 'LIBRE+BLOQ' : 'BLOQUEADO') : 'LIBRE';
+    const kFis = fis[k] ? k : usadoSap[k];
+    const f = kFis ? fis[kFis] : null;
+    let estado, pFis = '', dif = '', obs = '';
+    if (!f) estado = 'FALTANTE';
+    else {
+      pFis = f.peso; dif = Math.round((pFis - pSap) * 1000);
+      if (kFis !== k) { estado = 'MAT. DIFERENTE'; obs = 'Registrado como ' + kFis.split('-')[0] + ' (SAP: ' + s.mat + ')' + (Math.abs(dif) > 0 ? ' · dif. peso ' + dif + ' kg' : ''); }
+      else estado = Math.abs(pFis - pSap) <= TOL_T + 1e-9 ? 'OK' : 'DIF PESO';
+    }
+    filas.push([estado, s.mat, s.txt, s.lote, s.alm.join(' / '), estSap, pSap, pFis, dif,
+                f ? f.nave : '', f ? f.parqueo : '', f ? f.op : '', f ? f.fecha : '', f ? f.veces : 0, obs]);
+  });
+  Object.keys(fis).forEach(k => {
+    if (sap[k] || emparejado[k]) return;
+    const f = fis[k], m = k.match(/^(\d+)-(.+)$/);
+    const mat = m ? m[1] : k, d = desc[mat];
+    filas.push(['SOBRANTE', mat, d || '(material no existe en SAP)', m ? m[2] : '', '', 'NO EN SAP', '', f.peso, '',
+                f.nave, f.parqueo, f.op, f.fecha, f.veces, d ? 'El material existe en SAP, pero no con este lote' : 'Ni el material ni el lote existen en el export de SAP']);
+  });
+  const orden = { 'FALTANTE': 1, 'SOBRANTE': 2, 'MAT. DIFERENTE': 3, 'DIF PESO': 4, 'OK': 5 };
+  filas.sort((a, b) => (orden[a[0]] - orden[b[0]]) || String(a[1]).localeCompare(String(b[1])) || String(a[3]).localeCompare(String(b[3])));
+  return filas;
+}
+
+function compGenerar() {
+  if (!comp.esc || !comp.sap) return;
+  const filas = cruzarJS(comp.sap.mapa, comp.esc.filas, comp.sap.desc);
+  const cuenta = e => filas.filter(f => f[0] === e).length;
+  const enSap = filas.filter(f => f[0] !== 'SOBRANTE').length;
+  const k = { ok: cuenta('OK'), fal: cuenta('FALTANTE'), sob: cuenta('SOBRANTE'), mdi: cuenta('MAT. DIFERENTE'), dif: cuenta('DIF PESO') };
+  const exa = enSap ? Math.round(k.ok / enSap * 1000) / 10 : 0;
+  comp.res = { filas: filas };
+  const t = (n, txt, c) => '<div><b style="color:' + c + '">' + n.toLocaleString('es-CR') + '</b>' + txt + '</div>';
+  $('compKpi').innerHTML = t(k.ok, 'OK', '#7bc043') + t(k.fal, 'FALTANTES', '#f08a8a') + t(k.sob, 'SOBRANTES', '#f0b86a') +
+    t(k.mdi, 'MAT. DIFERENTE', '#b8a6f0') + t(k.dif, 'DIF. PESO', '#e8d36a') + '<div><b style="color:#5fd3f3">' + exa + '%</b>EXACTITUD</div>';
+  $('compRes').classList.remove('oculto');
+  tono(2200, 150); vibrar(80);
+  $('adminMsg').textContent = '✔ Comparativo listo: ' + filas.length + ' filas. Descárgalo abajo.';
+  setTimeout(() => $('compRes').scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+}
+
+function compDescargar() {
+  if (!comp.res) return;
+  const filas = comp.res.filas, sap = comp.sap, cod = comp.esc.codigo;
+  const B = { style: 'thin', color: { rgb: 'D0D0D0' } }, borde = { top: B, bottom: B, left: B, right: B };
+  const colEst = { 'FALTANTE': 'F8D7DA', 'SOBRANTE': 'FFE5B4', 'MAT. DIFERENTE': 'E2D9F3', 'DIF PESO': 'FFF3CD', 'OK': 'D4EDDA' };
+  const enc = XLSX.utils.encode_cell;
+
+  // ---------- CRUCE ----------
+  const cab = ['ESTADO', 'MATERIAL', 'DESCRIPCION', 'LOTE', 'ALMACEN', 'ESTADO_SAP', 'PESO_SAP_T', 'PESO_FISICO_T',
+               'DIF_KG', 'NAVE', 'PARQUEO', 'OPERADOR', 'FECHA_ESCANEO', 'VECES_ESCANEADA', 'OBSERVACION'];
+  const ws = XLSX.utils.aoa_to_sheet([cab].concat(filas));
+  cab.forEach((_, c) => { ws[enc({ r: 0, c: c })].s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: 'C00000' } } }; });
+  filas.forEach((f, i) => {
+    const r = i + 1;
+    [1, 3, 4, 9, 10].forEach(c => { const x = ws[enc({ r: r, c: c })]; if (x) { x.t = 's'; x.v = String(x.v); } });
+    [6, 7].forEach(c => { const x = ws[enc({ r: r, c: c })]; if (x && x.t === 'n') x.z = '0.000'; });
+    const fe = ws[enc({ r: r, c: 12 })]; if (fe && fe.t === 'd') fe.z = 'dd/mm/yyyy hh:mm';
+    ws[enc({ r: r, c: 0 })].s = { font: { bold: true }, fill: { fgColor: { rgb: colEst[f[0]] } } };
+    if (f[13] > 1) ws[enc({ r: r, c: 13 })].s = { fill: { fgColor: { rgb: 'F8D7DA' } } };
+  });
+  ws['!cols'] = [16, 11, 26, 13, 11, 12, 11, 13, 8, 10, 14, 22, 17, 9, 46].map(w => ({ wch: w }));
+  ws['!autofilter'] = { ref: 'A1:O' + (filas.length + 1) };
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+
+  // ---------- INFORME ----------
+  const R3 = v => Math.round(v * 1000) / 1000;
+  const suma = (arr, i) => R3(arr.reduce((a, f) => a + (Number(f[i]) || 0), 0));
+  const por = e => filas.filter(f => f[0] === e);
+  const enSap = filas.filter(f => f[0] !== 'SOBRANTE');
+  const ok = por('OK'), dif = por('DIF PESO'), fal = por('FALTANTE'), sob = por('SOBRANTE'), mdi = por('MAT. DIFERENTE');
+  const encontrados = ok.concat(dif, mdi), unicosFis = filas.filter(f => f[0] !== 'FALTANTE');
+  const repetidos = filas.reduce((a, f) => a + (f[13] > 1 ? f[13] - 1 : 0), 0);
+  const pct = (a, b) => b ? a / b : 0;
+  const aoa = [], est = [];        // est: [fila, col, estilo, formato]
+  const hoy = new Date(), dd = n => String(n).padStart(2, '0');
+  const fechaTxt = dd(hoy.getDate()) + '/' + dd(hoy.getMonth() + 1) + '/' + hoy.getFullYear() + ' ' + dd(hoy.getHours()) + ':' + dd(hoy.getMinutes());
+  const titulo = t => { est.push([aoa.length, 0, { font: { bold: true, sz: 12, color: { rgb: 'C00000' } }, border: { bottom: { style: 'medium', color: { rgb: 'C00000' } } } }]); aoa.push([t]); };
+  const tabla = (c, datos, fmts) => {
+    const r0 = aoa.length;
+    aoa.push(c); c.forEach((_, j) => est.push([r0, j, { font: { bold: true }, fill: { fgColor: { rgb: 'F2F2F2' } }, border: borde }]));
+    datos.forEach((d, i) => { aoa.push(d); d.forEach((_, j) => est.push([r0 + 1 + i, j, { border: borde }, (fmts || [])[j]])); });
+    aoa.push([]);
+  };
+  est.push([0, 0, { font: { bold: true, sz: 16 }, border: { bottom: { style: 'thick', color: { rgb: 'C00000' } } } }]);
+  aoa.push(['INFORME DE INVENTARIO FÍSICO VS SAP — BOBINAS', '', '', '', '', '', 'IRONSCAN']);
+  est.push([0, 6, { font: { bold: true, sz: 16, color: { rgb: 'B8901C' } }, alignment: { horizontal: 'right' } }]);
+  est.push([1, 0, { font: { color: { rgb: '666666' } } }]);
+  aoa.push(['Tuboacero Costa Rica · Inventario: ' + (cod || comp.esc.archivo) + ' · SAP: ' + sap.archivo + ' · Generado: ' + fechaTxt +
+            ' · Tolerancia: ±' + Math.round(TOL_T * 1000) + ' kg · Stock SAP = Libre + Bloqueado']);
+  aoa.push([]);
+  titulo('1. RESUMEN GENERAL');
+  tabla(['Concepto', 'Bobinas', 'Toneladas', '% bobinas'], [
+    ['Stock SAP (bobinas en T)', enSap.length, suma(enSap, 6), 1],
+    ['Encontradas en piso', encontrados.length, suma(encontrados, 7), pct(encontrados.length, enSap.length)],
+    ['   ✔ OK (peso coincide)', ok.length, suma(ok, 7), pct(ok.length, enSap.length)],
+    ['   ⚖ Diferencia de peso', dif.length, suma(dif, 7), pct(dif.length, enSap.length)],
+    ['   🔀 Mismo lote, material diferente (revisar etiqueta/digitación)', mdi.length, suma(mdi, 7), pct(mdi.length, enSap.length)],
+    ['❌ Faltantes (en SAP, no escaneadas)', fal.length, suma(fal, 6), pct(fal.length, enSap.length)],
+    ['➕ Sobrantes (escaneadas, no en SAP)', sob.length, suma(sob, 7), ''],
+    ['🔁 Escaneos repetidos', repetidos, '', ''],
+    ['Total escaneos registrados', comp.esc.filas.length, '', ''],
+    ['Bobinas únicas escaneadas', unicosFis.length, suma(unicosFis, 7), '']
+  ], [null, '0', '#,##0.000', '0.0%']);
+  titulo('2. EXACTITUD DEL INVENTARIO');
+  const tSap = suma(enSap, 6), tOk = suma(ok, 6);
+  const r2 = aoa.length + 1;
+  tabla(['Indicador', 'Valor'], [
+    ['Exactitud por bobinas (OK / SAP)', pct(ok.length, enSap.length)],
+    ['Exactitud por toneladas (OK / SAP)', pct(tOk, tSap)],
+    ['Diferencia neta de peso en encontradas (kg)', Math.round(dif.reduce((a, f) => a + (Number(f[8]) || 0), 0))],
+    ['Toneladas faltantes', suma(fal, 6)],
+    ['Toneladas sobrantes', suma(sob, 7)]
+  ]);
+  est.push([r2, 1, null, '0.0%'], [r2 + 1, 1, null, '0.0%'], [r2 + 3, 1, null, '#,##0.000'], [r2 + 4, 1, null, '#,##0.000']);
+  titulo('3. POR ALMACÉN SAP');
+  const alm = {};
+  enSap.forEach(f => {
+    const a = f[4] || '(sin almacén)';
+    alm[a] = alm[a] || [a, 0, 0, 0, 0, 0];
+    alm[a][1]++; alm[a][2] += Number(f[6]) || 0;
+    if (f[0] === 'FALTANTE') { alm[a][3]++; alm[a][4] += Number(f[6]) || 0; } else alm[a][5]++;
+  });
+  tabla(['Almacén', 'Bobinas SAP', 'T SAP', 'Faltantes', 'T faltantes', 'Encontradas'],
+        Object.values(alm).sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => [x[0], x[1], R3(x[2]), x[3], R3(x[4]), x[5]]),
+        [null, '0', '#,##0.000', '0', '#,##0.000', '0']);
+  titulo('4. POR MATERIAL');
+  const mat = {};
+  filas.forEach(f => {
+    const k = f[1];
+    mat[k] = mat[k] || [k, f[2], 0, 0, 0, 0, 0, 0, 0];
+    if (f[0] !== 'SOBRANTE') { mat[k][2]++; mat[k][3] += Number(f[6]) || 0; }
+    if (f[0] !== 'FALTANTE') { mat[k][4]++; mat[k][5] += Number(f[7]) || 0; }
+    if (f[0] === 'FALTANTE') mat[k][6]++;
+    if (f[0] === 'SOBRANTE') mat[k][7]++;
+    if (f[0] === 'DIF PESO' || f[0] === 'MAT. DIFERENTE') mat[k][8]++;
+  });
+  tabla(['Material', 'Descripción', 'Bob. SAP', 'T SAP', 'Bob. físicas', 'T físicas', 'Faltantes', 'Sobrantes', 'Revisar'],
+        Object.values(mat).sort((a, b) => b[3] - a[3]).map(x => [x[0], x[1], x[2], R3(x[3]), x[4], R3(x[5]), x[6], x[7], x[8]]),
+        [null, null, '0', '#,##0.000', '0', '#,##0.000', '0', '0', '0']);
+  titulo('5. BOBINAS BLOQUEADAS (RETENIDAS) EN SAP');
+  const blo = enSap.filter(f => f[5] !== 'LIBRE'), bloF = blo.filter(f => f[0] !== 'FALTANTE');
+  tabla(['Concepto', 'Bobinas', 'Toneladas'], [
+    ['Bloqueadas en SAP', blo.length, suma(blo, 6)],
+    ['Encontradas en piso', bloF.length, suma(bloF, 6)],
+    ['Faltantes', blo.length - bloF.length, R3(suma(blo, 6) - suma(bloF, 6))]
+  ], [null, '0', '#,##0.000']);
+  if (sap.otrasUnidades) { est.push([aoa.length, 0, { font: { color: { rgb: '666666' } } }]); aoa.push(['Nota: se excluyeron ' + sap.otrasUnidades + ' posiciones de SAP que no son bobinas (unidad distinta de T).']); }
+  est.push([aoa.length, 0, { font: { color: { rgb: '666666' } } }]);
+  aoa.push(['Detalle por bobina en la hoja CRUCE (usa los filtros de la columna ESTADO).']);
+  const wi = XLSX.utils.aoa_to_sheet(aoa);
+  est.forEach(([r, c, s, z]) => {
+    const ref = enc({ r: r, c: c });
+    if (!wi[ref]) wi[ref] = { t: 's', v: '' };
+    if (s) wi[ref].s = Object.assign({}, wi[ref].s || {}, s);
+    if (z && wi[ref].t === 'n') wi[ref].z = z;
+  });
+  wi['!cols'] = [{ wch: 58 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
+  wi['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wi, 'INFORME');
+  XLSX.utils.book_append_sheet(wb, ws, 'CRUCE');
+  const nombre = 'IRONSCAN_COMPARATIVO_' + (cod ? cod + '_' : '') + dd(hoy.getDate()) + '-' + dd(hoy.getMonth() + 1) + '-' + hoy.getFullYear() + '.xlsx';
+  XLSX.writeFile(wb, nombre);
+  tono(2200, 150);
+  $('adminMsg').textContent = '✔ Descargado: ' + nombre + '. Búscalo en Descargas.';
 }
 
 /* Botón ADMINISTRADOR al pie: visible solo mientras se ve la pantalla de inicio */
@@ -650,6 +1007,7 @@ function abrirAdmin() {
   activarAudio();
   $('admin').classList.remove('oculto');
   $('adminMsg').textContent = '';
+  $('compPanel').classList.add('oculto'); admNuevo(false); $('adminMsg').textContent = '';
   if (adminPin) { $('adminLogin').classList.add('oculto'); $('adminPanel').classList.remove('oculto'); admApi('estado'); return; }
   $('adminLogin').classList.remove('oculto'); $('adminPanel').classList.add('oculto');
   $('adminPin').value = '';
@@ -691,7 +1049,7 @@ function cargarXLSX() {
   if (cargandoXLSX) return cargandoXLSX;
   cargandoXLSX = new Promise((ok, mal) => {
     const sc = document.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
     sc.onload = () => ok(); sc.onerror = () => { cargandoXLSX = null; mal(new Error('No se pudo cargar el generador de Excel')); };
     document.head.appendChild(sc);
   });
@@ -723,13 +1081,19 @@ async function admDescargar(codigo) {
   $('adminMsg').textContent = '✔ Descargado: ' + nombre + ' (' + r.filas.length + ' registros). Búscalo en Descargas.';
 }
 
+function admNuevo(ver) {
+  $('admNuevoCaja').classList.toggle('oculto', !ver);
+  $('admBtnNuevo').classList.toggle('oculto', ver);
+  if (ver) setTimeout(() => $('admDesc').focus(), 100); else $('admDesc').value = '';
+  $('adminMsg').textContent = '';
+}
 async function admAbrir() {
   const d = $('admDesc').value.trim().toUpperCase();
   if (!d) { $('adminMsg').textContent = '⚠ Escribe una descripción (ej. BOBINAS NAVE 2).'; $('admDesc').focus(); return; }
   const si = await preguntar('▶ NUEVO INVENTARIO', 'Se abrirá un inventario nuevo: "' + d + '". Los que ya están abiertos siguen abiertos.', 'Sí, abrir', 'Cancelar');
   if (!si) return;
   const r = await admApi('abrir', { descripcion: d });
-  if (r && r.ok) { $('admDesc').value = ''; tono(2200, 150); vibrar(120); sincronizar(); }
+  if (r && r.ok) { admNuevo(false); $('adminMsg').textContent = r.msg || '✔ Inventario abierto'; tono(2200, 150); vibrar(120); sincronizar(); }
 }
 async function admCerrar(codigo) {
   const si = await preguntar('■ CERRAR INVENTARIO', '¿Cerrar ' + codigo + '? Los operadores que estén en él tendrán que elegir otro. Sus datos se conservan.', 'Sí, cerrar', 'Cancelar');
