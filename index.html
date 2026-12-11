@@ -274,7 +274,7 @@
 <body>
 
 <header>
-  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12.1</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12.2</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -434,7 +434,7 @@
         <b>⬆ CARGAR EXCEL ESCANEADO</b><small>El que baja con ⬇ EXCEL</small></label>
       <div class="etq" style="margin-top:12px">Archivo 2 · Referencia SAP</div>
       <label class="up" id="up2"><input type="file" accept=".xlsx,.xls,.csv" onchange="compCargar(2,this)">
-        <b>⬆ CARGAR REPORTE SAP</b><small>Exportación de stock (.xlsx)</small></label>
+        <b>⬆ CARGAR REPORTE SAP</b><small>Stock completo o referencia de inventario cíclico</small></label>
       <button id="btnComp" class="btn-oro" disabled onclick="compGenerar()">▶ GENERAR DOCUMENTO DE RESULTADOS</button>
       <div id="compRes" class="oculto">
         <div id="compKpi"></div>
@@ -601,7 +601,7 @@ function buscaCab(filas, pruebas) {
   return null;
 }
 const esIron = r => r.indexOf('operador') > -1 && (r.indexOf('codigo') > -1 || r.indexOf('lote') > -1);
-const esSap = r => r.indexOf('material') > -1 && r.indexOf('lote') > -1 && r.some(x => x.indexOf('libre') === 0);
+const esSap = r => r.indexOf('material') > -1 && r.indexOf('lote') > -1 && r.some(x => x.indexOf('libre') === 0 || x === 'cantidad');
 
 async function compCargar(n, input) {
   const file = input.files && input.files[0]; input.value = '';
@@ -661,9 +661,10 @@ function leerSapJS(valores, fila) {
   const r = valores[fila].map(v => String(v).trim().toLowerCase());
   const busca = (...nombres) => r.findIndex(x => nombres.some(n => x === n || x.indexOf(n) === 0));
   const col = { mat: r.indexOf('material'), txt: busca('texto breve'), alm: busca('almacén', 'almacen'), um: busca('unidad medida', 'unidad'),
-                lib: busca('libre utiliz', 'libre'), blo: busca('bloqueado'), tra: busca('trans'), lote: r.indexOf('lote') };
+                lib: busca('libre utiliz', 'libre', 'cantidad'), blo: busca('bloqueado'), tra: busca('trans'), lote: r.indexOf('lote') };
   const mapa = {}, alertas = [], desc = {}, almSet = new Set();
   let otrasUnidades = 0;
+  const soloCant = r.indexOf('cantidad') > -1 && !r.some(x => x.indexOf('libre') === 0);   // formato inventario cíclico
   for (let i = fila + 1; i < valores.length; i++) {
     const f = valores[i];
     const mat = String(f[col.mat]).trim();
@@ -681,10 +682,10 @@ function leerSapJS(valores, fila) {
     if (a && m.alm.indexOf(a) < 0) m.alm.push(a);
     if (a) almSet.add(a);
   }
-  return { mapa: mapa, alertas: alertas, otrasUnidades: otrasUnidades, desc: desc, almacenes: Array.from(almSet).sort() };
+  return { mapa: mapa, alertas: alertas, otrasUnidades: otrasUnidades, desc: desc, almacenes: Array.from(almSet).sort(), soloCant: soloCant };
 }
 const totS = s => s.lib + s.blo + s.tra;
-function cruzarJS(sap, escaneos, desc) {
+function cruzarJS(sap, escaneos, desc, soloCant) {
   const fis = {};
   escaneos.forEach(f => {
     const k = f[2]; if (!k) return;
@@ -706,7 +707,7 @@ function cruzarJS(sap, escaneos, desc) {
   const filas = [];
   Object.keys(sap).forEach(k => {
     const s = sap[k], pSap = totS(s);
-    const estSap = s.blo > 0 ? (s.lib > 0 ? 'LIBRE+BLOQ' : 'BLOQUEADO') : 'LIBRE';
+    const estSap = s.blo > 0 ? (s.lib > 0 ? 'LIBRE+BLOQ' : 'BLOQUEADO') : (soloCant ? 'EN SAP' : 'LIBRE');
     const kFis = fis[k] ? k : usadoSap[k];
     const f = kFis ? fis[kFis] : null;
     let estado, pFis = '', dif = '', obs = '';
@@ -733,7 +734,7 @@ function cruzarJS(sap, escaneos, desc) {
 
 function compGenerar() {
   if (!comp.esc || !comp.sap) return;
-  const filas = cruzarJS(comp.sap.mapa, comp.esc.filas, comp.sap.desc);
+  const filas = cruzarJS(comp.sap.mapa, comp.esc.filas, comp.sap.desc, comp.sap.soloCant);
   const cuenta = e => filas.filter(f => f[0] === e).length;
   const enSap = filas.filter(f => f[0] !== 'SOBRANTE').length;
   const k = { ok: cuenta('OK'), fal: cuenta('FALTANTE'), sob: cuenta('SOBRANTE'), mdi: cuenta('MAT. DIFERENTE'), dif: cuenta('DIF PESO') };
@@ -796,7 +797,7 @@ function compDescargar() {
   est.push([0, 6, { font: { bold: true, sz: 16, color: { rgb: 'B8901C' } }, alignment: { horizontal: 'right' } }]);
   est.push([1, 0, { font: { color: { rgb: '666666' } } }]);
   aoa.push(['Tuboacero Costa Rica · Inventario: ' + (cod || comp.esc.archivo) + ' · SAP: ' + sap.archivo + ' · Generado: ' + fechaTxt +
-            ' · Tolerancia: ±' + Math.round(TOL_T * 1000) + ' kg · Stock SAP = Libre + Bloqueado']);
+            ' · Tolerancia: ±' + Math.round(TOL_T * 1000) + ' kg · ' + (sap.soloCant ? 'Stock SAP = Cantidad (referencia de inventario cíclico)' : 'Stock SAP = Libre + Bloqueado')]);
   aoa.push([]);
   titulo('1. RESUMEN GENERAL');
   tabla(['Concepto', 'Bobinas', 'Toneladas', '% bobinas'], [
@@ -848,7 +849,7 @@ function compDescargar() {
         Object.values(mat).sort((a, b) => b[3] - a[3]).map(x => [x[0], x[1], x[2], R3(x[3]), x[4], R3(x[5]), x[6], x[7], x[8]]),
         [null, null, '0', '#,##0.000', '0', '#,##0.000', '0', '0', '0']);
   titulo('5. BOBINAS BLOQUEADAS (RETENIDAS) EN SAP');
-  const blo = enSap.filter(f => f[5] !== 'LIBRE'), bloF = blo.filter(f => f[0] !== 'FALTANTE');
+  const blo = enSap.filter(f => f[5] === 'BLOQUEADO' || f[5] === 'LIBRE+BLOQ'), bloF = blo.filter(f => f[0] !== 'FALTANTE');
   tabla(['Concepto', 'Bobinas', 'Toneladas'], [
     ['Bloqueadas en SAP', blo.length, suma(blo, 6)],
     ['Encontradas en piso', bloF.length, suma(bloF, 6)],
