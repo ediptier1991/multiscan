@@ -165,6 +165,7 @@
   .up.ok { border: 1px solid #2f8a1f; background: #13280f; } .up.ok b { color: #8fe07a; } .up.ok small { color: #7fbf6e; }
   .up.mal { border: 1px solid #a32d2d; background: #2a1010; } .up.mal b { color: #f7a0a0; } .up.mal small { color: #e08a8a; }
   #compRes { margin-top: 12px; }
+  #admin #btnLimpiar { background: transparent; border: 1px solid #8a6d1c; color: #e8c55a; font-size: 13px; letter-spacing: 2px; }
   #compKpi { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
   #compKpi div { background: #16191d; border: 1px solid var(--borde); border-radius: 6px; padding: 8px; font-family: var(--mono); font-size: 11px; color: #9fb0ba; }
   #compKpi b { display: block; font-size: 20px; }
@@ -274,7 +275,7 @@
 <body>
 
 <header>
-  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12.2</small></h1>
+  <h1>IRON<span class="rojo">SCAN</span><span class="cursor">_</span><small>SYS v12.3</small></h1>
   <div class="derecha">
     <span id="estadoRed">● SEÑAL</span>
     <button id="btnAdmin" onclick="abrirAdmin()" aria-label="Administrador">⚙</button>
@@ -440,6 +441,8 @@
         <div id="compKpi"></div>
         <button class="btn-desc" onclick="compDescargar()">⬇ DESCARGAR RESULTADOS (EXCEL)</button>
       </div>
+      <button id="btnLimpiar" onclick="compLimpiar(true)">⟲ LIMPIAR · NUEVO CRUCE</button>
+      <div class="notaSalir">Quita los dos archivos y el resultado</div>
       <button class="btn-gris" onclick="compVolver()">◀ VOLVER</button>
     </div>
     <div id="adminMsg"></div>
@@ -561,7 +564,17 @@ function preguntar(titulo, texto, si, no) {
 
 /* ================= COMPARATIVO IRONSCAN vs SAP (todo en el celular) ================= */
 const TOL_T = 0.005, UNIDAD_T = 'T';
-const comp = { esc: null, sap: null, res: null };
+const comp = { esc: null, sap: null, res: null, bajado: false };
+const UP_TXT = { 1: ['⬆ CARGAR EXCEL ESCANEADO', 'El que baja con ⬇ EXCEL'], 2: ['⬆ CARGAR REPORTE SAP', 'Stock completo o referencia de inventario cíclico'] };
+async function compLimpiar(preguntando) {
+  if (preguntando && comp.res && !comp.bajado) {
+    const si = await preguntar('⟲ LIMPIAR', 'Generaste resultados y todavía no los descargas. ¿Limpiar de todas formas?', 'Sí, limpiar', 'Cancelar');
+    if (!si) return;
+  }
+  comp.esc = null; comp.sap = null; comp.res = null; comp.bajado = false;
+  [1, 2].forEach(n => compUp(n, '', UP_TXT[n][0], UP_TXT[n][1]));
+  if (preguntando) { $('adminMsg').textContent = 'Listo: carga los dos archivos del nuevo cruce.'; tono(900, 80); }
+}
 function numC(v) {
   if (typeof v === 'number') return v;
   let s = String(v == null ? '' : v).trim().replace(/\s/g, '');
@@ -739,7 +752,7 @@ function compGenerar() {
   const enSap = filas.filter(f => f[0] !== 'SOBRANTE').length;
   const k = { ok: cuenta('OK'), fal: cuenta('FALTANTE'), sob: cuenta('SOBRANTE'), mdi: cuenta('MAT. DIFERENTE'), dif: cuenta('DIF PESO') };
   const exa = enSap ? Math.round(k.ok / enSap * 1000) / 10 : 0;
-  comp.res = { filas: filas };
+  comp.res = { filas: filas }; comp.bajado = false;
   const t = (n, txt, c) => '<div><b style="color:' + c + '">' + n.toLocaleString('es-CR') + '</b>' + txt + '</div>';
   $('compKpi').innerHTML = t(k.ok, 'OK', '#7bc043') + t(k.fal, 'FALTANTES', '#f08a8a') + t(k.sob, 'SOBRANTES', '#f0b86a') +
     t(k.mdi, 'MAT. DIFERENTE', '#b8a6f0') + t(k.dif, 'DIF. PESO', '#e8d36a') + '<div><b style="color:#5fd3f3">' + exa + '%</b>EXACTITUD</div>';
@@ -873,6 +886,7 @@ function compDescargar() {
   XLSX.utils.book_append_sheet(wb, ws, 'CRUCE');
   const nombre = 'IRONSCAN_COMPARATIVO_' + (cod ? cod + '_' : '') + dd(hoy.getDate()) + '-' + dd(hoy.getMonth() + 1) + '-' + hoy.getFullYear() + '.xlsx';
   XLSX.writeFile(wb, nombre);
+  comp.bajado = true;
   tono(2200, 150);
   $('adminMsg').textContent = '✔ Descargado: ' + nombre + '. Búscalo en Descargas.';
 }
@@ -1022,7 +1036,7 @@ function abrirAdmin() {
   $('adminPin').value = '';
   setTimeout(() => $('adminPin').focus(), 150);
 }
-function cerrarAdmin() { $('admin').classList.add('oculto'); }
+function cerrarAdmin() { $('admin').classList.add('oculto'); compLimpiar(false); }
 function salirAdmin() { adminPin = ''; $('adminPin').value = ''; cerrarAdmin(); tono(900, 120); }
 async function entrarAdmin() {
   const pin = $('adminPin').value.trim();
